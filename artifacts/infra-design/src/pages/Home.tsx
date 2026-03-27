@@ -1,21 +1,90 @@
+import { useState } from "react";
 import { Link } from "wouter";
-import { motion } from "framer-motion";
-import { BrainCircuit, CheckCircle2, Cuboid, Droplets, Zap, ArrowRight, ShieldCheck } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { BrainCircuit, CheckCircle2, Cuboid, Droplets, Zap, ArrowRight, ChevronRight, Star } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 
+const FEATURES = [
+  {
+    icon: Cuboid,
+    title: "AI Floor Plans",
+    shortDesc: "Smart spatial layouts for your exact plot",
+    desc: "Our AI analyzes your plot dimensions and generates multiple optimized floor plan layouts based on modern architectural principles, vastu compliance, and local building codes. Compare configurations instantly.",
+    color: "text-blue-500",
+    bg: "bg-blue-500/10",
+    borderActive: "border-blue-500/40",
+    demo: {
+      image: `${import.meta.env.BASE_URL}images/floorplan-demo.png`,
+      caption: "AI-generated floor plan with room labeling and smart space utilization"
+    }
+  },
+  {
+    icon: Zap,
+    title: "Smart Wiring",
+    shortDesc: "Automated electrical paths & circuit planning",
+    desc: "Get complete electrical wiring recommendations including circuit breaker placement, power point distribution, safety zones, and load calculations. All paths are optimized for minimum wire length while meeting IS code standards.",
+    color: "text-amber-500",
+    bg: "bg-amber-500/10",
+    borderActive: "border-amber-500/40",
+    demo: {
+      image: `${import.meta.env.BASE_URL}images/floorplan-demo.png`,
+      caption: "Yellow lines show optimized electrical circuits routed through your home layout"
+    }
+  },
+  {
+    icon: Droplets,
+    title: "Plumbing Routes",
+    shortDesc: "Efficient water & drainage pipeline design",
+    desc: "Comprehensive plumbing routes connecting all wet areas — kitchen, bathrooms, and utilities — with proper gradient for drainage, rainwater harvesting points, and borewell connections visualized in your 3D model.",
+    color: "text-cyan-500",
+    bg: "bg-cyan-500/10",
+    borderActive: "border-cyan-500/40",
+    demo: {
+      image: `${import.meta.env.BASE_URL}images/floorplan-demo.png`,
+      caption: "Blue lines show water supply and drainage routes planned for zero conflicts"
+    }
+  },
+];
+
+const DESIGNS = [
+  {
+    title: "Modern Villa",
+    subtitle: "Contemporary minimalist",
+    image: `${import.meta.env.BASE_URL}images/home-modern.png`,
+    tags: ["30×60 ft", "3 BHK", "Modern"],
+    rating: "4.9",
+  },
+  {
+    title: "Traditional Haveli",
+    subtitle: "Vastu-compliant heritage",
+    image: `${import.meta.env.BASE_URL}images/home-traditional.png`,
+    tags: ["40×80 ft", "4 BHK", "Traditional"],
+    rating: "4.8",
+  },
+  {
+    title: "Urban Compact",
+    subtitle: "Smart space optimization",
+    image: `${import.meta.env.BASE_URL}images/home-urban.png`,
+    tags: ["20×40 ft", "2 BHK", "Urban"],
+    rating: "4.7",
+  },
+];
+
 export default function Home() {
+  const [activeFeature, setActiveFeature] = useState(0);
+
   return (
     <div className="min-h-screen bg-background flex flex-col relative overflow-hidden">
       <Navbar />
 
-      {/* Hero Background Pattern */}
+      {/* Hero Background */}
       <div className="absolute inset-0 z-0 pointer-events-none opacity-40">
-        <img 
+        <img
           src={`${import.meta.env.BASE_URL}images/hero-bg.png`}
           alt=""
           className="w-full h-full object-cover object-top mix-blend-multiply"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/80 to-background"></div>
+        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/80 to-background" />
       </div>
 
       <main className="flex-1 relative z-10 pt-32 pb-24">
@@ -24,44 +93,46 @@ export default function Home() {
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, ease: "easeOut" }}
+            transition={{ duration: 0.6 }}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary/10 text-primary font-medium text-sm mb-8"
           >
             <SparklesIcon className="w-4 h-4" />
             <span>Next-Gen Infrastructure Planning</span>
           </motion.div>
 
-          <motion.h1 
+          <motion.h1
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.1, ease: "easeOut" }}
+            transition={{ duration: 0.6, delay: 0.1 }}
             className="text-5xl md:text-7xl font-bold tracking-tight max-w-4xl text-foreground"
           >
-            Design Your Dream Home with <span className="text-gradient">Architectural Intelligence</span>
+            Design Your Dream Home with{" "}
+            <span className="text-gradient">Architectural Intelligence</span>
           </motion.h1>
 
-          <motion.p 
+          <motion.p
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.2, ease: "easeOut" }}
+            transition={{ duration: 0.6, delay: 0.2 }}
             className="mt-8 text-lg md:text-xl text-muted-foreground max-w-2xl"
           >
-            Upload your plot dimensions and let our AI generate optimized 3D floor plans, smart electrical wiring paths, and efficient plumbing routes in seconds.
+            Upload your plot image and let AI generate optimized 3D floor plans, smart electrical wiring paths, and efficient plumbing routes in seconds.
           </motion.p>
 
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.3, ease: "easeOut" }}
+            transition={{ duration: 0.6, delay: 0.3 }}
             className="mt-12 flex flex-col sm:flex-row gap-4"
           >
-            <Link 
+            <Link
               href="/upload"
               className="group px-8 py-4 rounded-xl font-bold text-white bg-gradient-to-r from-primary to-primary/80 shadow-xl shadow-primary/30 hover:shadow-2xl hover:shadow-primary/40 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-300 flex items-center justify-center gap-2"
             >
-              Start Free Design <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+              Start Free Design{" "}
+              <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
             </Link>
-            <a 
+            <a
               href="#pricing"
               className="px-8 py-4 rounded-xl font-bold text-foreground bg-white border border-border shadow-sm hover:shadow-md hover:border-primary/50 transition-all duration-300 flex items-center justify-center"
             >
@@ -70,32 +141,169 @@ export default function Home() {
           </motion.div>
         </section>
 
-        {/* Features Section */}
-        <section className="px-6 py-32 max-w-7xl mx-auto">
+        {/* Interactive Features Section */}
+        <section className="px-6 py-24 max-w-7xl mx-auto">
           <div className="text-center mb-16">
-            <h2 className="text-3xl md:text-4xl font-bold">Intelligent infrastructure in seconds</h2>
-            <p className="mt-4 text-muted-foreground">Everything you need to plan a perfect build before breaking ground.</p>
+            <h2 className="text-3xl md:text-4xl font-bold">Everything AI plans for you</h2>
+            <p className="mt-4 text-muted-foreground">Click any feature to see how it works</p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {[
-              { icon: Cuboid, title: "AI Floor Plans", desc: "Optimized spatial layouts based on modern architectural principles and your specific plot size.", color: "text-blue-500", bg: "bg-blue-500/10" },
-              { icon: Zap, title: "Smart Wiring", desc: "Automated electrical pathing to minimize wire length while ensuring safety and code compliance.", color: "text-amber-500", bg: "bg-amber-500/10" },
-              { icon: Droplets, title: "Plumbing Routes", desc: "Efficient water pipeline distribution connecting wet areas cleanly without structural conflicts.", color: "text-cyan-500", bg: "bg-cyan-500/10" },
-            ].map((feat, i) => (
-              <motion.div 
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+            {/* Feature Tabs */}
+            <div className="space-y-4">
+              {FEATURES.map((feat, i) => (
+                <motion.button
+                  key={i}
+                  onClick={() => setActiveFeature(i)}
+                  whileTap={{ scale: 0.98 }}
+                  className={`w-full text-left p-6 rounded-2xl border-2 transition-all duration-300 group ${
+                    activeFeature === i
+                      ? `bg-card shadow-lg ${feat.borderActive}`
+                      : "border-border/50 bg-card/50 hover:bg-card hover:border-border"
+                  }`}
+                >
+                  <div className="flex items-start gap-4">
+                    <div className={`w-12 h-12 rounded-xl ${feat.bg} ${feat.color} flex items-center justify-center shrink-0 transition-transform duration-300 ${activeFeature === i ? 'scale-110' : 'group-hover:scale-105'}`}>
+                      <feat.icon className="w-6 h-6" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-lg font-bold">{feat.title}</h3>
+                        <ChevronRight className={`w-5 h-5 text-muted-foreground transition-transform duration-300 ${activeFeature === i ? 'rotate-90 text-primary' : ''}`} />
+                      </div>
+                      <p className="text-sm text-muted-foreground mt-1">{feat.shortDesc}</p>
+                      <AnimatePresence>
+                        {activeFeature === i && (
+                          <motion.p
+                            initial={{ opacity: 0, height: 0, marginTop: 0 }}
+                            animate={{ opacity: 1, height: "auto", marginTop: 12 }}
+                            exit={{ opacity: 0, height: 0, marginTop: 0 }}
+                            transition={{ duration: 0.3 }}
+                            className="text-sm text-muted-foreground leading-relaxed overflow-hidden"
+                          >
+                            {feat.desc}
+                          </motion.p>
+                        )}
+                      </AnimatePresence>
+                    </div>
+                  </div>
+                  {activeFeature === i && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="mt-4 ml-16"
+                    >
+                      <Link
+                        href="/upload"
+                        className={`inline-flex items-center gap-2 text-sm font-semibold ${feat.color} hover:gap-3 transition-all`}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        Try it now <ArrowRight className="w-4 h-4" />
+                      </Link>
+                    </motion.div>
+                  )}
+                </motion.button>
+              ))}
+            </div>
+
+            {/* Feature Demo Preview */}
+            <div className="sticky top-28">
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={activeFeature}
+                  initial={{ opacity: 0, y: 16 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -16 }}
+                  transition={{ duration: 0.35 }}
+                  className="bg-card border border-border rounded-3xl overflow-hidden shadow-xl"
+                >
+                  <div className="aspect-video relative bg-muted overflow-hidden">
+                    {(() => {
+                      const feat = FEATURES[activeFeature];
+                      const FeatureIcon = feat.icon;
+                      return (
+                        <>
+                          <img
+                            src={feat.demo.image}
+                            alt={feat.title}
+                            className="w-full h-full object-cover"
+                          />
+                          <div className={`absolute inset-0 ${feat.bg} opacity-20`} />
+                          <div className={`absolute top-4 left-4 flex items-center gap-2 ${feat.color} ${feat.bg} px-3 py-1.5 rounded-full backdrop-blur-md text-xs font-bold`}>
+                            <FeatureIcon className="w-3.5 h-3.5" />
+                            {feat.title}
+                          </div>
+                        </>
+                      );
+                    })()}
+                  </div>
+                  <div className="p-5">
+                    <p className="text-sm text-muted-foreground">{FEATURES[activeFeature].demo.caption}</p>
+                    <Link
+                      href="/upload"
+                      className="mt-4 w-full py-3 rounded-xl font-semibold text-white bg-gradient-to-r from-primary to-accent flex items-center justify-center gap-2 hover:-translate-y-0.5 transition-all shadow-lg shadow-primary/20"
+                    >
+                      Generate My Design <ArrowRight className="w-4 h-4" />
+                    </Link>
+                  </div>
+                </motion.div>
+              </AnimatePresence>
+            </div>
+          </div>
+        </section>
+
+        {/* Indian Designs Gallery */}
+        <section className="px-6 py-16 max-w-7xl mx-auto">
+          <div className="text-center mb-12">
+            <h2 className="text-3xl md:text-4xl font-bold">Inspired by Indian Architecture</h2>
+            <p className="mt-4 text-muted-foreground max-w-xl mx-auto">
+              From traditional havelis to modern villas — our AI understands Indian architectural styles, vastu principles, and local building requirements.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {DESIGNS.map((design, i) => (
+              <motion.div
                 key={i}
                 initial={{ opacity: 0, y: 30 }}
                 whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: "-100px" }}
-                transition={{ duration: 0.5, delay: i * 0.1 }}
-                className="bg-card p-8 rounded-3xl border border-border/50 shadow-lg shadow-black/5 hover:shadow-xl hover:border-primary/20 transition-all duration-300 group"
+                viewport={{ once: true, margin: "-80px" }}
+                transition={{ duration: 0.5, delay: i * 0.12 }}
+                className="group relative bg-card rounded-3xl overflow-hidden border border-border shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1"
               >
-                <div className={`w-14 h-14 rounded-2xl ${feat.bg} ${feat.color} flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300`}>
-                  <feat.icon className="w-7 h-7" />
+                <div className="aspect-video relative overflow-hidden">
+                  <img
+                    src={design.image}
+                    alt={design.title}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
+                  <div className="absolute bottom-3 left-3 flex gap-2 flex-wrap">
+                    {design.tags.map((tag, j) => (
+                      <span key={j} className="text-xs text-white bg-white/20 backdrop-blur-sm px-2 py-1 rounded-full font-medium">
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-                <h3 className="text-xl font-bold mb-3">{feat.title}</h3>
-                <p className="text-muted-foreground leading-relaxed">{feat.desc}</p>
+                <div className="p-5">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <h3 className="font-bold text-foreground">{design.title}</h3>
+                      <p className="text-sm text-muted-foreground mt-0.5">{design.subtitle}</p>
+                    </div>
+                    <div className="flex items-center gap-1 text-amber-500 text-sm font-semibold">
+                      <Star className="w-4 h-4 fill-amber-500" />
+                      {design.rating}
+                    </div>
+                  </div>
+                  <Link
+                    href="/upload"
+                    className="mt-4 w-full py-2.5 rounded-xl text-sm font-semibold text-primary border-2 border-primary/30 hover:bg-primary hover:text-white hover:border-primary flex items-center justify-center gap-1.5 transition-all duration-200"
+                  >
+                    Design This Style <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
               </motion.div>
             ))}
           </div>
@@ -103,9 +311,8 @@ export default function Home() {
 
         {/* Pricing Section */}
         <section id="pricing" className="px-6 py-24 bg-foreground rounded-[3rem] mx-4 max-w-7xl lg:mx-auto text-white relative overflow-hidden">
-          {/* Decorative blur */}
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-primary/20 blur-[120px] rounded-full pointer-events-none"></div>
-          
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[400px] bg-primary/20 blur-[120px] rounded-full pointer-events-none" />
+
           <div className="text-center mb-16 relative z-10">
             <h2 className="text-3xl md:text-5xl font-bold">Simple, transparent pricing</h2>
             <p className="mt-4 text-white/60">Choose the plan that fits your project scope.</p>
@@ -113,64 +320,91 @@ export default function Home() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 relative z-10">
             {/* Free Tier */}
-            <div className="bg-white/5 border border-white/10 rounded-3xl p-8 backdrop-blur-md flex flex-col">
+            <div className="bg-white/5 border border-white/10 rounded-3xl p-8 backdrop-blur-md flex flex-col hover:border-white/20 transition-colors">
               <h3 className="text-xl font-semibold text-white/80">Starter</h3>
               <div className="mt-4 mb-8">
                 <span className="text-5xl font-bold">Free</span>
               </div>
               <ul className="space-y-4 mb-8 flex-1">
-                {['Basic 2D/3D floor plan', 'Limited style templates', 'Watermarked export'].map((item, i) => (
+                {[
+                  "Basic 2D/3D floor plan",
+                  "1 design template",
+                  "Watermarked export",
+                  "Community support",
+                ].map((item, i) => (
                   <li key={i} className="flex items-start gap-3 text-white/70">
-                    <CheckCircle2 className="w-5 h-5 text-white/40 shrink-0" />
+                    <CheckCircle2 className="w-5 h-5 text-white/40 shrink-0 mt-0.5" />
                     <span>{item}</span>
                   </li>
                 ))}
               </ul>
-              <Link href="/upload" className="w-full py-3 rounded-xl font-medium text-center bg-white/10 hover:bg-white/20 transition-colors">
+              <Link
+                href="/upload"
+                className="w-full py-3 rounded-xl font-medium text-center bg-white/10 hover:bg-white/20 transition-colors block"
+              >
                 Start Free
               </Link>
             </div>
 
             {/* Basic Tier */}
-            <div className="bg-gradient-to-b from-primary/20 to-primary/5 border border-primary/30 rounded-3xl p-8 backdrop-blur-md relative transform md:-translate-y-4 flex flex-col shadow-2xl shadow-primary/20">
-              <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-primary text-white text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider">
+            <div className="bg-gradient-to-b from-primary/20 to-primary/5 border border-primary/40 rounded-3xl p-8 backdrop-blur-md relative transform md:-translate-y-4 flex flex-col shadow-2xl shadow-primary/20">
+              <div className="absolute -top-4 left-1/2 -translate-x-1/2 bg-primary text-white text-xs font-bold px-4 py-1.5 rounded-full uppercase tracking-wider">
                 Most Popular
               </div>
-              <h3 className="text-xl font-semibold text-primary-foreground">Basic</h3>
-              <div className="mt-4 mb-8 flex items-baseline">
+              <h3 className="text-xl font-semibold text-white">Basic</h3>
+              <div className="mt-4 mb-8 flex items-baseline gap-2">
                 <span className="text-5xl font-bold">₹999</span>
-                <span className="text-white/60 ml-2">/project</span>
+                <span className="text-white/60">/project</span>
               </div>
               <ul className="space-y-4 mb-8 flex-1">
-                {['Multiple design variations', 'Smart wiring & plumbing overlays', 'High-res exports (No watermark)', 'Basic cost estimation'].map((item, i) => (
+                {[
+                  "Multiple design variations",
+                  "Smart wiring overlay",
+                  "Plumbing route planning",
+                  "Rough cost estimation (₹)",
+                  "No watermark — HD export",
+                ].map((item, i) => (
                   <li key={i} className="flex items-start gap-3 text-white">
-                    <CheckCircle2 className="w-5 h-5 text-primary shrink-0" />
+                    <CheckCircle2 className="w-5 h-5 text-primary shrink-0 mt-0.5" />
                     <span>{item}</span>
                   </li>
                 ))}
               </ul>
-              <Link href="/upload" className="w-full py-3 rounded-xl font-bold text-center bg-primary hover:bg-primary/90 text-white shadow-lg transition-all active:scale-95">
-                Select Basic
+              <Link
+                href="/upload"
+                className="w-full py-3.5 rounded-xl font-bold text-center bg-primary hover:bg-primary/90 text-white shadow-lg transition-all active:scale-95 block"
+              >
+                Get Basic Plan
               </Link>
             </div>
 
             {/* Premium Tier */}
-            <div className="bg-white/5 border border-white/10 rounded-3xl p-8 backdrop-blur-md flex flex-col">
+            <div className="bg-white/5 border border-white/10 rounded-3xl p-8 backdrop-blur-md flex flex-col hover:border-white/20 transition-colors">
               <h3 className="text-xl font-semibold text-white/80">Premium</h3>
-              <div className="mt-4 mb-8 flex items-baseline">
+              <div className="mt-4 mb-8 flex items-baseline gap-2">
                 <span className="text-5xl font-bold">₹2499</span>
-                <span className="text-white/60 ml-2">/project</span>
+                <span className="text-white/60">/project</span>
               </div>
               <ul className="space-y-4 mb-8 flex-1">
-                {['Advanced 3D walkthroughs', 'Pipeline & structural optimization', 'Detailed material & vendor costs', 'Priority architect support', 'Export to CAD formats'].map((item, i) => (
-                  <li key={i} className="flex items-start gap-3 text-white/70">
-                    <CheckCircle2 className="w-5 h-5 text-accent shrink-0" />
+                {[
+                  "Advanced 3D walkthroughs",
+                  "Pipeline & structural analysis",
+                  "Material + cost breakdown",
+                  "Nearby vendor suggestions",
+                  "CAD format export",
+                  "Priority architect support",
+                ].map((item, i) => (
+                  <li key={i} className="flex items-start gap-3 text-white/80">
+                    <CheckCircle2 className="w-5 h-5 text-accent shrink-0 mt-0.5" />
                     <span>{item}</span>
                   </li>
                 ))}
               </ul>
-              <Link href="/upload" className="w-full py-3 rounded-xl font-medium text-center bg-white/10 hover:bg-white/20 transition-colors">
-                Select Premium
+              <Link
+                href="/upload"
+                className="w-full py-3 rounded-xl font-medium text-center bg-white/10 hover:bg-white/20 transition-colors block"
+              >
+                Get Premium Plan
               </Link>
             </div>
           </div>
@@ -182,12 +416,9 @@ export default function Home() {
 
 function SparklesIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinelinejoin="round" {...props}>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
       <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
-      <path d="M5 3v4" />
-      <path d="M19 17v4" />
-      <path d="M3 5h4" />
-      <path d="M17 19h4" />
+      <path d="M5 3v4" /><path d="M19 17v4" /><path d="M3 5h4" /><path d="M17 19h4" />
     </svg>
   );
 }

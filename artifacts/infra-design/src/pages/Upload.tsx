@@ -173,24 +173,28 @@ export default function Upload() {
                 
                 <div className="space-y-3">
                   {[
-                    { id: 'free', label: 'Starter', price: 'Free' },
-                    { id: 'basic', label: 'Basic', price: '₹999' },
-                    { id: 'premium', label: 'Premium', price: '₹2499' }
+                    { id: 'free', label: 'Starter', price: 'Free', desc: 'Basic floor plan + watermark' },
+                    { id: 'basic', label: 'Basic', price: '₹999', desc: 'Wiring, plumbing & cost estimate' },
+                    { id: 'premium', label: 'Premium', price: '₹2499', desc: 'Full 3D + vendors + CAD export' }
                   ].map((t) => (
                     <label 
-                      key={t.id} 
+                      key={t.id}
+                      onClick={() => setTier(t.id as UploadPlotBodyTier)}
                       className={`
-                        flex items-center justify-between p-4 rounded-xl border-2 cursor-pointer transition-all
-                        ${tier === t.id ? 'border-primary bg-primary/5' : 'border-border hover:border-border/80'}
+                        flex items-center justify-between p-4 rounded-xl border-2 cursor-pointer transition-all select-none
+                        ${tier === t.id ? 'border-primary bg-primary/5 shadow-sm shadow-primary/10' : 'border-border hover:border-primary/40 hover:bg-primary/5'}
                       `}
                     >
                       <div className="flex items-center gap-3">
-                        <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${tier === t.id ? 'border-primary' : 'border-muted-foreground'}`}>
-                          {tier === t.id && <div className="w-2.5 h-2.5 bg-primary rounded-full" />}
+                        <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${tier === t.id ? 'border-primary bg-primary' : 'border-muted-foreground'}`}>
+                          {tier === t.id && <div className="w-2 h-2 bg-white rounded-full" />}
                         </div>
-                        <span className="font-medium text-foreground">{t.label}</span>
+                        <div>
+                          <span className="font-semibold text-foreground">{t.label}</span>
+                          <p className="text-xs text-muted-foreground">{t.desc}</p>
+                        </div>
                       </div>
-                      <span className="font-semibold text-muted-foreground">{t.price}</span>
+                      <span className={`font-bold text-sm ${tier === t.id ? 'text-primary' : 'text-muted-foreground'}`}>{t.price}</span>
                     </label>
                   ))}
                 </div>
@@ -203,12 +207,20 @@ export default function Upload() {
                 </div>
               )}
 
-              <button
+              <motion.button
                 type="submit"
                 disabled={!file || uploadMutation.isPending}
+                animate={file && !uploadMutation.isPending ? {
+                  boxShadow: [
+                    '0 0 0px 0px rgba(99,102,241,0.4)',
+                    '0 0 20px 6px rgba(99,102,241,0.5)',
+                    '0 0 0px 0px rgba(99,102,241,0.4)',
+                  ]
+                } : {}}
+                transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
                 className={`
-                  w-full py-4 rounded-xl font-bold text-white shadow-lg transition-all duration-300 flex items-center justify-center gap-2
-                  ${!file ? 'bg-muted-foreground/50 cursor-not-allowed shadow-none' : 'bg-gradient-to-r from-primary to-accent hover:shadow-xl hover:-translate-y-0.5 active:translate-y-0'}
+                  w-full py-4 rounded-xl font-bold text-white transition-all duration-300 flex items-center justify-center gap-2
+                  ${!file ? 'bg-muted-foreground/40 cursor-not-allowed' : 'bg-gradient-to-r from-primary to-accent hover:-translate-y-0.5 active:translate-y-0 cursor-pointer'}
                 `}
               >
                 {uploadMutation.isPending ? (
@@ -220,7 +232,7 @@ export default function Upload() {
                     Generate Design <SparklesIcon className="w-4 h-4" />
                   </>
                 )}
-              </button>
+              </motion.button>
 
             </form>
           </div>

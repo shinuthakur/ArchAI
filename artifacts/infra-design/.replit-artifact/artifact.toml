@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Smart Infrastructure Design Tool"
+version = "1.0.0"
+id = "artifacts/infra-design"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 24279
+
+[services.development]
+run = "pnpm --filter @workspace/infra-design run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/infra-design", "run", "build" ]
+publicDir = "artifacts/infra-design/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24279"
+BASE_PATH = "/"

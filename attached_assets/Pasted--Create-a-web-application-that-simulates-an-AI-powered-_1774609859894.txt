@@ -1,0 +1,107 @@
+
+
+"Create a web application that simulates an AI-powered smart infrastructure design tool. Users should be able to upload a photo of their home plot via a camera integration or file upload. The site should have a home page with a clear value proposition, an upload page where users submit their plot image, and a 3D preview page that visually suggests home layouts. In addition, the AI should recommend infrastructure elements like electrical wiring, plumbing, and pipelines, based on best practices. Describe a pricing model page that shows tiered subscription options—like a free plan for basic layouts and paid plans for advanced customization. Use React for the front-end, a lightweight Flask or FastAPI backend, and mock AI suggestions—i.e., use static templates initially—but leave placeholders for future AI integration. Ensure a clean, professional design and a simple user flow from upload to preview to pricing.1. Design preferences:
+
+→ Modern/minimal with clean lines + slightly tech-forward feel
+
+(Keep UI clean, premium, simple — like a professional AI product. Focus on clarity and trust because users are making high-value decisions like building a home.)
+
+
+
+2. Image storage:
+
+→ Use simple local/temporary storage (for demo)
+
+(We are building an MVP/demo, so no need for cloud storage now. Mention that production will use scalable object storage.)
+
+
+
+3. 3D preview visualization:
+
+→ Interactive 3D viewer using Three.js
+
+(If performance becomes an issue, fallback to static 3D renders — but priority is interactive because it impresses judges/investors.)
+
+
+
+4. Mock AI suggestions:
+
+→ Create multiple template variations based on plot size/type
+
+
+
+Include:
+
+
+
+Different plot sizes (e.g., 20x40, 30x60, etc.)
+
+Different styles (modern, traditional Indian, compact urban)
+
+Show:
+
+Floor plan
+
+Basic 3D model
+
+Wiring paths (highlighted lines)
+
+Plumbing/pipeline routes (visual overlay)
+
+
+
+(Important: Make it look intelligent even if it's pre-built templates)
+
+
+
+5. Pricing tiers:
+
+
+
+→ Create 3 tiers:
+
+
+
+Free Plan:
+
+
+
+Basic floor plan suggestion
+
+Limited templates
+
+No detailed wiring/plumbing
+
+Watermark on design
+
+
+
+Basic Plan (Affordable for Indian users):
+
+
+
+Multiple design options
+
+Basic wiring + plumbing suggestions
+
+Cost estimation (rough)
+
+No watermark
+
+
+
+Premium Plan:
+
+
+
+Advanced 3D visualization
+
+Detailed wiring + pipeline optimization
+
+Material + cost breakdown
+
+Nearby vendor suggestions (mock for now)
+
+Priority support. allows users to upload a photo of their home plot. The site should display a simple 3D preview mockup of a suggested layout based on predefined templates. Use placeholders for the AI logic, but create a clean user interface with a home page, upload page, and preview page. Keep the design simple but professional, and use React for the front-end and a lightweight Flask backend.
+
+

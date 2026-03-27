@@ -1,15 +1,18 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Smart Infrastructure Design Tool API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: plots
+    description: Plot upload and analysis
+  - name: designs
+    description: Design templates and recommendations
 paths:
   /healthz:
     get:
@@ -24,6 +27,103 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /plots/upload:
+    post:
+      operationId: uploadPlot
+      tags: [plots]
+      summary: Upload a plot image
+      description: Upload a plot image and get an upload ID for analysis
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                image:
+                  type: string
+                  format: binary
+                plotWidth:
+                  type: number
+                  description: Width of plot in feet
+                plotLength:
+                  type: number
+                  description: Length of plot in feet
+                plotStyle:
+                  type: string
+                  enum: [modern, traditional_indian, compact_urban]
+                  description: Preferred design style
+                tier:
+                  type: string
+                  enum: [free, basic, premium]
+                  description: User subscription tier
+              required: [image]
+      responses:
+        "200":
+          description: Plot uploaded successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /plots/{uploadId}/design:
+    get:
+      operationId: getDesign
+      tags: [designs]
+      summary: Get design recommendation for a plot
+      description: Returns AI-generated design recommendations including floor plan, wiring, and plumbing
+      parameters:
+        - name: uploadId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Design recommendation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesignResponse"
+        "404":
+          description: Upload not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /templates:
+    get:
+      operationId: getTemplates
+      tags: [designs]
+      summary: Get available design templates
+      description: Returns all available design templates with details
+      parameters:
+        - name: style
+          in: query
+          schema:
+            type: string
+            enum: [modern, traditional_indian, compact_urban]
+        - name: plotSize
+          in: query
+          schema:
+            type: string
+            enum: [small, medium, large]
+      responses:
+        "200":
+          description: List of templates
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplatesResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +134,206 @@ components:
       required:
         - status
 
+    UploadResponse:
+      type: object
+      properties:
+        uploadId:
+          type: string
+        message:
+          type: string
+        plotWidth:
+          type: number
+        plotLength:
+          type: number
+        plotStyle:
+          type: string
+        tier:
+          type: string
+      required:
+        - uploadId
+        - message
+
+    DesignResponse:
+      type: object
+      properties:
+        uploadId:
+          type: string
+        template:
+          $ref: "#/components/schemas/DesignTemplate"
+        recommendations:
+          $ref: "#/components/schemas/Recommendations"
+        costEstimate:
+          $ref: "#/components/schemas/CostEstimate"
+        tier:
+          type: string
+      required:
+        - uploadId
+        - template
+        - recommendations
+        - tier
+
+    DesignTemplate:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        style:
+          type: string
+        plotSize:
+          type: string
+        plotWidth:
+          type: number
+        plotLength:
+          type: number
+        rooms:
+          type: array
+          items:
+            $ref: "#/components/schemas/Room"
+        description:
+          type: string
+        thumbnailUrl:
+          type: string
+      required:
+        - id
+        - name
+        - style
+        - plotSize
+        - plotWidth
+        - plotLength
+        - rooms
+        - description
+
+    Room:
+      type: object
+      properties:
+        name:
+          type: string
+        x:
+          type: number
+        y:
+          type: number
+        width:
+          type: number
+        length:
+          type: number
+        height:
+          type: number
+        color:
+          type: string
+      required:
+        - name
+        - x
+        - y
+        - width
+        - length
+        - height
+        - color
+
+    Recommendations:
+      type: object
+      properties:
+        electrical:
+          type: array
+          items:
+            $ref: "#/components/schemas/InfrastructureElement"
+        plumbing:
+          type: array
+          items:
+            $ref: "#/components/schemas/InfrastructureElement"
+        structural:
+          type: array
+          items:
+            type: string
+      required:
+        - electrical
+        - plumbing
+        - structural
+
+    InfrastructureElement:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+        description:
+          type: string
+        x:
+          type: number
+        y:
+          type: number
+        endX:
+          type: number
+        endY:
+          type: number
+        color:
+          type: string
+      required:
+        - id
+        - type
+        - description
+        - x
+        - y
+        - color
+
+    CostEstimate:
+      type: object
+      properties:
+        construction:
+          type: number
+        electrical:
+          type: number
+        plumbing:
+          type: number
+        total:
+          type: number
+        currency:
+          type: string
+        breakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/CostItem"
+      required:
+        - construction
+        - electrical
+        - plumbing
+        - total
+        - currency
+        - breakdown
+
+    CostItem:
+      type: object
+      properties:
+        category:
+          type: string
+        amount:
+          type: number
+        unit:
+          type: string
+      required:
+        - category
+        - amount
+        - unit
+
+    TemplatesResponse:
+      type: object
+      properties:
+        templates:
+          type: array
+          items:
+            $ref: "#/components/schemas/DesignTemplate"
+      required:
+        - templates
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+      required:
+        - error
+        - message

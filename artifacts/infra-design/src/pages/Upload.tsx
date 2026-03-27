@@ -1,0 +1,244 @@
+import { useState, useCallback } from "react";
+import { useLocation } from "wouter";
+import { useDropzone } from "react-dropzone";
+import { Upload as UploadIcon, Image as ImageIcon, X, AlertCircle, Camera, Loader2, Info, CheckCircle2 } from "lucide-react";
+import { motion } from "framer-motion";
+import { Navbar } from "@/components/layout/Navbar";
+import { useUploadPlotMutation } from "@/hooks/use-infra-api";
+import type { UploadPlotBodyTier, UploadPlotBodyPlotStyle } from "@workspace/api-client-react";
+
+export default function Upload() {
+  const [, setLocation] = useLocation();
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  
+  // Form State
+  const [width, setWidth] = useState<string>("30");
+  const [length, setLength] = useState<string>("40");
+  const [style, setStyle] = useState<UploadPlotBodyPlotStyle>("modern");
+  const [tier, setTier] = useState<UploadPlotBodyTier>("basic");
+
+  const uploadMutation = useUploadPlotMutation();
+
+  const onDrop = useCallback((acceptedFiles: File[]) => {
+    if (acceptedFiles.length > 0) {
+      const selected = acceptedFiles[0];
+      setFile(selected);
+      
+      const objectUrl = URL.createObjectURL(selected);
+      setPreview(objectUrl);
+    }
+  }, []);
+
+  const { getRootProps, getInputProps, isDragActive, isDragReject } = useDropzone({
+    onDrop,
+    accept: {
+      'image/jpeg': ['.jpg', '.jpeg'],
+      'image/png': ['.png'],
+      'image/webp': ['.webp']
+    },
+    maxFiles: 1,
+    maxSize: 10 * 1024 * 1024, // 10MB
+  });
+
+  const clearFile = () => {
+    setFile(null);
+    if (preview) {
+      URL.revokeObjectURL(preview);
+      setPreview(null);
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!file) return;
+
+    uploadMutation.mutate({
+      image: file,
+      plotWidth: parseFloat(width),
+      plotLength: parseFloat(length),
+      plotStyle: style,
+      tier: tier
+    }, {
+      onSuccess: (data) => {
+        setLocation(`/preview/${data.uploadId}`);
+      }
+    });
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50/50 flex flex-col">
+      <Navbar />
+      
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-24 sm:px-6 lg:px-8 flex flex-col lg:flex-row gap-8">
+        
+        {/* Left Side: Upload Zone */}
+        <div className="flex-1 flex flex-col">
+          <div className="mb-6">
+            <h1 className="text-3xl font-bold tracking-tight text-foreground">Upload Plot Image</h1>
+            <p className="text-muted-foreground mt-2">Upload a sketch, blueprint, or satellite image of your plot.</p>
+          </div>
+
+          <div 
+            {...getRootProps()} 
+            className={`
+              flex-1 min-h-[400px] border-2 border-dashed rounded-3xl flex flex-col items-center justify-center p-8 text-center transition-all duration-200 cursor-pointer overflow-hidden relative
+              ${isDragActive ? 'border-primary bg-primary/5' : 'border-border bg-card hover:bg-gray-50'}
+              ${isDragReject ? 'border-destructive bg-destructive/5' : ''}
+              ${preview ? 'p-0 border-none' : ''}
+            `}
+          >
+            <input {...getInputProps()} />
+            
+            {preview ? (
+              <div className="w-full h-full relative group">
+                <img src={preview} alt="Plot preview" className="w-full h-full object-cover rounded-3xl" />
+                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center rounded-3xl backdrop-blur-sm">
+                  <p className="text-white font-medium flex items-center gap-2">
+                    <UploadIcon className="w-5 h-5" /> Click or drag to replace
+                  </p>
+                </div>
+                <button 
+                  onClick={(e) => { e.stopPropagation(); clearFile(); }}
+                  className="absolute top-4 right-4 p-2 bg-black/50 hover:bg-black/70 text-white rounded-full transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            ) : (
+              <div className="max-w-xs space-y-4">
+                <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mx-auto text-primary">
+                  <ImageIcon className="w-10 h-10" />
+                </div>
+                <div>
+                  <p className="text-lg font-semibold text-foreground">Drag & drop your plot image</p>
+                  <p className="text-sm text-muted-foreground mt-1">or click to browse from your computer</p>
+                </div>
+                <div className="pt-4 flex items-center justify-center gap-4 text-xs text-muted-foreground">
+                  <span className="flex items-center gap-1"><CheckCircle2 className="w-4 h-4 text-green-500"/> JPG, PNG, WEBP</span>
+                  <span className="flex items-center gap-1"><CheckCircle2 className="w-4 h-4 text-green-500"/> Max 10MB</span>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right Side: Form */}
+        <div className="w-full lg:w-[450px]">
+          <div className="bg-card rounded-3xl p-6 md:p-8 border border-border shadow-lg shadow-black/5 sticky top-28">
+            <h2 className="text-xl font-bold mb-6">Plot Details</h2>
+            
+            <form onSubmit={handleSubmit} className="space-y-6">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-foreground">Width (feet)</label>
+                  <input 
+                    type="number" 
+                    min="10" max="500" required
+                    value={width}
+                    onChange={(e) => setWidth(e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl bg-background border-2 border-border focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-mono"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-semibold text-foreground">Length (feet)</label>
+                  <input 
+                    type="number" 
+                    min="10" max="500" required
+                    value={length}
+                    onChange={(e) => setLength(e.target.value)}
+                    className="w-full px-4 py-3 rounded-xl bg-background border-2 border-border focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-sm font-semibold text-foreground">Architectural Style</label>
+                <select 
+                  value={style}
+                  onChange={(e) => setStyle(e.target.value as UploadPlotBodyPlotStyle)}
+                  className="w-full px-4 py-3 rounded-xl bg-background border-2 border-border focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all appearance-none"
+                >
+                  <option value="modern">Modern Minimalist</option>
+                  <option value="traditional_indian">Traditional Indian (Vastu)</option>
+                  <option value="compact_urban">Compact Urban</option>
+                </select>
+              </div>
+
+              <div className="space-y-3">
+                <label className="text-sm font-semibold text-foreground flex justify-between">
+                  <span>Processing Tier</span>
+                  <a href="/#pricing" className="text-primary hover:underline font-normal">Compare</a>
+                </label>
+                
+                <div className="space-y-3">
+                  {[
+                    { id: 'free', label: 'Starter', price: 'Free' },
+                    { id: 'basic', label: 'Basic', price: '₹999' },
+                    { id: 'premium', label: 'Premium', price: '₹2499' }
+                  ].map((t) => (
+                    <label 
+                      key={t.id} 
+                      className={`
+                        flex items-center justify-between p-4 rounded-xl border-2 cursor-pointer transition-all
+                        ${tier === t.id ? 'border-primary bg-primary/5' : 'border-border hover:border-border/80'}
+                      `}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${tier === t.id ? 'border-primary' : 'border-muted-foreground'}`}>
+                          {tier === t.id && <div className="w-2.5 h-2.5 bg-primary rounded-full" />}
+                        </div>
+                        <span className="font-medium text-foreground">{t.label}</span>
+                      </div>
+                      <span className="font-semibold text-muted-foreground">{t.price}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {uploadMutation.isError && (
+                <div className="p-4 bg-destructive/10 text-destructive rounded-xl text-sm flex gap-2">
+                  <AlertCircle className="w-5 h-5 shrink-0" />
+                  <span>Failed to upload and process plot. Please try again.</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={!file || uploadMutation.isPending}
+                className={`
+                  w-full py-4 rounded-xl font-bold text-white shadow-lg transition-all duration-300 flex items-center justify-center gap-2
+                  ${!file ? 'bg-muted-foreground/50 cursor-not-allowed shadow-none' : 'bg-gradient-to-r from-primary to-accent hover:shadow-xl hover:-translate-y-0.5 active:translate-y-0'}
+                `}
+              >
+                {uploadMutation.isPending ? (
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin" /> Generating AI Design...
+                  </>
+                ) : (
+                  <>
+                    Generate Design <SparklesIcon className="w-4 h-4" />
+                  </>
+                )}
+              </button>
+
+            </form>
+          </div>
+        </div>
+
+      </main>
+    </div>
+  );
+}
+
+function SparklesIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>
+      <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
+      <path d="M5 3v4" />
+      <path d="M19 17v4" />
+      <path d="M3 5h4" />
+      <path d="M17 19h4" />
+    </svg>
+  );
+}

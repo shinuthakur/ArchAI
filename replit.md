@@ -21,7 +21,8 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 ```text
 artifacts-monorepo/
 ├── artifacts/              # Deployable applications
-│   └── api-server/         # Express API server
+│   ├── api-server/         # Express API server
+│   └── infra-design/       # React + Vite frontend (Smart Infrastructure Design Tool)
 ├── lib/                    # Shared libraries
 │   ├── api-spec/           # OpenAPI spec + Orval codegen config
 │   ├── api-client-react/   # Generated React Query hooks
@@ -34,6 +35,37 @@ artifacts-monorepo/
 ├── tsconfig.json           # Root TS project references
 └── package.json            # Root package with hoisted devDeps
 ```
+
+## Application: Smart Infrastructure Design Tool
+
+AI-powered home plot design tool for the Indian market. Users upload a plot image and get AI-generated floor plans with 3D visualization, wiring paths, and plumbing routes.
+
+### Features
+- **Home page**: Hero, value proposition, 3-tier pricing (Free / Basic ₹999 / Premium ₹2499)
+- **Upload page**: Drag-and-drop plot image upload, plot dimensions, style, tier selection
+- **Preview page**: Interactive Three.js 3D viewer with rooms, wiring (yellow), plumbing (blue), floor plan mode
+- **Design templates**: 7 templates across modern/traditional_indian/compact_urban styles in small/medium/large plots
+- **Infrastructure recommendations**: Electrical circuits, plumbing, smart home (premium), solar (premium)
+- **Cost estimation**: INR-based rough cost breakdown (shown for basic/premium tiers)
+- **Watermark**: Free tier gets watermark overlay on 3D view
+- **Nearby vendors** (mock), material breakdown: premium tier only
+
+### Frontend Libraries
+- React + Vite + TypeScript
+- Three.js via `@react-three/fiber` and `@react-three/drei`
+- Framer Motion for animations
+- Wouter for routing
+- TanStack React Query
+- React Dropzone
+- Lucide React icons
+- Tailwind CSS v4
+
+### Backend Routes (api-server)
+- `POST /api/plots/upload` — multipart file upload with plot metadata
+- `GET /api/plots/:uploadId/design` — get design recommendations for uploaded plot
+- `GET /api/templates` — list design templates (filter by style, plotSize)
+- Template matching logic in `artifacts/api-server/src/data/templates.ts`
+- In-memory store for uploads (demo MVP — production would use object storage + DB)
 
 ## TypeScript & Composite Projects
 
@@ -56,41 +88,37 @@ Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` 
 
 - Entry: `src/index.ts` — reads `PORT`, starts Express
 - App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing, routes at `/api`
-- Routes: `src/routes/index.ts` mounts sub-routers; `src/routes/health.ts` exposes `GET /health` (full path: `/api/health`)
-- Depends on: `@workspace/db`, `@workspace/api-zod`
+- Routes: `src/routes/index.ts` mounts sub-routers; `src/routes/health.ts`, `src/routes/plots.ts`, `src/routes/templates.ts`
+- Data: `src/data/templates.ts` — all design templates, infrastructure recommendation logic, cost estimation
+- Depends on: `@workspace/db`, `@workspace/api-zod`, `multer`
 - `pnpm --filter @workspace/api-server run dev` — run the dev server
-- `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)
-- Build bundles an allowlist of deps (express, cors, pg, drizzle-orm, zod, etc.) and externalizes the rest
+- `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.mjs`)
+
+### `artifacts/infra-design` (`@workspace/infra-design`)
+
+React + Vite frontend for the smart infrastructure design tool.
+
+- Pages: `Home.tsx`, `Upload.tsx`, `Preview.tsx`
+- Components: `Navbar.tsx`, `ThreeScene.tsx` (Three.js 3D viewer)
+- Hooks: `use-infra-api.ts` (wraps generated React Query hooks)
+- Routing: Wouter with base URL from `import.meta.env.BASE_URL`
 
 ### `lib/db` (`@workspace/db`)
 
-Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client instance and schema models.
-
-- `src/index.ts` — creates a `Pool` + Drizzle instance, exports schema
-- `src/schema/index.ts` — barrel re-export of all models
-- `src/schema/<modelname>.ts` — table definitions with `drizzle-zod` insert schemas (no models definitions exist right now)
-- `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`, automatically provided by Replit)
-- Exports: `.` (pool, db, schema), `./schema` (schema only)
-
-Production migrations are handled by Replit when publishing. In development, we just use `pnpm --filter @workspace/db run push`, and we fallback to `pnpm --filter @workspace/db run push-force`.
+Database layer using Drizzle ORM with PostgreSQL. No schema defined (MVP uses in-memory stores).
 
 ### `lib/api-spec` (`@workspace/api-spec`)
 
-Owns the OpenAPI 3.1 spec (`openapi.yaml`) and the Orval config (`orval.config.ts`). Running codegen produces output into two sibling packages:
-
-1. `lib/api-client-react/src/generated/` — React Query hooks + fetch client
-2. `lib/api-zod/src/generated/` — Zod schemas
-
-Run codegen: `pnpm --filter @workspace/api-spec run codegen`
+OpenAPI 3.1 spec with all routes. Run codegen: `pnpm --filter @workspace/api-spec run codegen`
 
 ### `lib/api-zod` (`@workspace/api-zod`)
 
-Generated Zod schemas from the OpenAPI spec (e.g. `HealthCheckResponse`). Used by `api-server` for response validation.
+Generated Zod schemas from the OpenAPI spec.
 
 ### `lib/api-client-react` (`@workspace/api-client-react`)
 
-Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHealthCheck`, `healthCheck`).
+Generated React Query hooks and fetch client from the OpenAPI spec.
 
 ### `scripts` (`@workspace/scripts`)
 
-Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.
+Utility scripts package.

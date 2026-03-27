@@ -1,0 +1,23 @@
+packages:
+  "three": "Core 3D rendering library"
+  "@types/three": "TypeScript definitions for Three.js"
+  "@react-three/fiber": "React renderer for Three.js"
+  "@react-three/drei": "Useful helpers and abstractions for React Three Fiber"
+  "framer-motion": "For fluid page transitions and interactive micro-animations"
+  "react-dropzone": "For handling drag-and-drop plot image uploads"
+  "lucide-react": "Beautiful consistent iconography"
+  "clsx": "Utility for constructing className strings conditionally"
+  "tailwind-merge": "Utility function to efficiently merge Tailwind CSS classes"
+
+images:
+  - path: "artifacts/infra-design/public/images/hero-bg.png"
+    description: "Abstract premium architectural 3D wireframe grid fading into a clean white background with subtle electric blue glowing intersections, high-tech minimal style"
+    aspect_ratio: "16:9"
+  - path: "artifacts/infra-design/public/images/logo-mark.png"
+    description: "Minimal premium geometric logo mark representing a modern house structure combined with subtle digital circuit lines, solid deep indigo on transparent background"
+    aspect_ratio: "1:1"
+
+notes:
+  - Using Three.js via @react-three/fiber for declarative 3D scene management
+  - Multiplying API coordinates by 10 for Three.js coordinate space scaling as requested
+  - Real APIs from @workspace/api-client-react are wrapped/used directly

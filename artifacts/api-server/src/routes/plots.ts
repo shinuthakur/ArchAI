@@ -55,11 +55,6 @@ const uploadStore = new Map<
 >();
 
 router.post("/upload", upload.single("image"), (req, res) => {
-  if (!req.file) {
-    res.status(400).json({ error: "BAD_REQUEST", message: "No image file provided" });
-    return;
-  }
-
   const plotWidth = parseFloat(req.body.plotWidth) || 20;
   const plotLength = parseFloat(req.body.plotLength) || 40;
   const plotStyle = req.body.plotStyle || "modern";
@@ -69,7 +64,7 @@ router.post("/upload", upload.single("image"), (req, res) => {
 
   uploadStore.set(uploadId, {
     uploadId,
-    filename: req.file.filename,
+    filename: req.file?.filename || "no-image",
     plotWidth,
     plotLength,
     plotStyle,

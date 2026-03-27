@@ -49,21 +49,32 @@ export default function Upload() {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!file) return;
 
-    uploadMutation.mutate({
-      image: file,
-      plotWidth: parseFloat(width),
-      plotLength: parseFloat(length),
-      plotStyle: style,
-      tier: tier
-    }, {
-      onSuccess: (data) => {
-        setLocation(`/preview/${data.uploadId}`);
-      }
-    });
+    if (file) {
+      uploadMutation.mutate(
+        { image: file, plotWidth: parseFloat(width), plotLength: parseFloat(length), plotStyle: style, tier },
+        { onSuccess: (data) => setLocation(`/preview/${data.uploadId}`) }
+      );
+    } else {
+      // Generate from style only — no image required
+      uploadMutation.mutate(
+        // Pass a tiny 1×1 transparent PNG blob so the generated client stays happy
+        {
+          image: new File(
+            [new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,1,0,0,0,1,8,2,0,0,0,144,119,83,222,0,0,0,12,73,68,65,84,8,215,99,248,207,192,0,0,0,2,0,1,227,149,169,75,0,0,0,0,73,69,78,68,174,66,96,130])],
+            "plot.png",
+            { type: "image/png" }
+          ),
+          plotWidth: parseFloat(width),
+          plotLength: parseFloat(length),
+          plotStyle: style,
+          tier
+        },
+        { onSuccess: (data) => setLocation(`/preview/${data.uploadId}`) }
+      );
+    }
   };
 
   return (
@@ -207,10 +218,16 @@ export default function Upload() {
                 </div>
               )}
 
+              {!file && (
+                <p className="text-xs text-center text-muted-foreground -mt-2">
+                  No image? That's fine — we'll generate based on your style & dimensions.
+                </p>
+              )}
+
               <motion.button
                 type="submit"
-                disabled={!file || uploadMutation.isPending}
-                animate={file && !uploadMutation.isPending ? {
+                disabled={uploadMutation.isPending}
+                animate={!uploadMutation.isPending ? {
                   boxShadow: [
                     '0 0 0px 0px rgba(99,102,241,0.4)',
                     '0 0 20px 6px rgba(99,102,241,0.5)',
@@ -218,10 +235,7 @@ export default function Upload() {
                   ]
                 } : {}}
                 transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
-                className={`
-                  w-full py-4 rounded-xl font-bold text-white transition-all duration-300 flex items-center justify-center gap-2
-                  ${!file ? 'bg-muted-foreground/40 cursor-not-allowed' : 'bg-gradient-to-r from-primary to-accent hover:-translate-y-0.5 active:translate-y-0 cursor-pointer'}
-                `}
+                className="w-full py-4 rounded-xl font-bold text-white transition-all duration-300 flex items-center justify-center gap-2 bg-gradient-to-r from-primary to-accent hover:-translate-y-0.5 active:translate-y-0 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {uploadMutation.isPending ? (
                   <>

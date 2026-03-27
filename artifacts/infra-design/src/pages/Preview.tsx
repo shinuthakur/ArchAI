@@ -11,7 +11,13 @@ export default function Preview() {
   const uploadId = params.uploadId as string;
   const { data, isLoading, isError } = useDesignDetails(uploadId);
   
-  const [viewMode, setViewMode] = useState<'3d' | '2d'>('3d');
+  const STYLE_IMAGES: Record<string, string> = {
+    modern: "/images/home-modern.png",
+    traditional_indian: "/images/home-traditional.png",
+    compact_urban: "/images/home-urban.png",
+  };
+
+  const [viewMode, setViewMode] = useState<'render' | '3d' | '2d'>('render');
   const [activeTab, setActiveTab] = useState<'rooms' | 'infra' | 'cost'>('rooms');
 
   if (isLoading) {
@@ -60,16 +66,22 @@ export default function Preview() {
         <div className="flex items-center gap-3">
           <div className="bg-gray-100 p-1 rounded-lg flex items-center text-sm font-medium mr-2">
             <button 
+              onClick={() => setViewMode('render')}
+              className={`px-3 py-1.5 rounded-md transition-all ${viewMode === 'render' ? 'bg-white shadow-sm text-primary' : 'text-muted-foreground hover:text-foreground'}`}
+            >
+              AI Render
+            </button>
+            <button 
               onClick={() => setViewMode('3d')}
               className={`px-3 py-1.5 rounded-md transition-all ${viewMode === '3d' ? 'bg-white shadow-sm text-primary' : 'text-muted-foreground hover:text-foreground'}`}
             >
-              3D Walkthrough
+              3D Blueprint
             </button>
             <button 
               onClick={() => setViewMode('2d')}
               className={`px-3 py-1.5 rounded-md transition-all ${viewMode === '2d' ? 'bg-white shadow-sm text-primary' : 'text-muted-foreground hover:text-foreground'}`}
             >
-              2D Blueprint
+              2D Plan
             </button>
           </div>
 
@@ -232,7 +244,7 @@ export default function Preview() {
           </div>
         </aside>
 
-        {/* 3D Canvas Area */}
+        {/* Main View Area */}
         <main className="flex-1 relative bg-[#e5e7eb] overflow-hidden">
           
           {/* Watermark for free tier */}
@@ -248,21 +260,75 @@ export default function Preview() {
             </div>
           )}
 
-          {/* Instructions Overlay */}
-          <div className="absolute bottom-6 right-6 z-20 bg-black/60 backdrop-blur-md text-white text-xs px-4 py-2 rounded-full flex items-center gap-3">
-            <Info className="w-4 h-4 text-white/70" />
-            <span>{viewMode === '3d' ? 'Left click to rotate • Scroll to zoom • Right click to pan' : 'Scroll to zoom • Right click to pan'}</span>
-          </div>
-
-          <Suspense fallback={
-            <div className="absolute inset-0 flex items-center justify-center z-30 bg-background/50 backdrop-blur-sm">
-              <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          {/* AI Render View */}
+          {viewMode === 'render' && (
+            <div className="absolute inset-0 z-10 flex flex-col bg-gray-900">
+              <div className="flex-1 relative overflow-hidden">
+                <img
+                  src={STYLE_IMAGES[template.style] ?? STYLE_IMAGES['modern']}
+                  alt={`${template.name} AI render`}
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
+                <div className="absolute bottom-0 left-0 right-0 p-8">
+                  <div className="max-w-2xl">
+                    <p className="text-xs font-bold text-white/50 uppercase tracking-widest mb-2">AI Generated Design</p>
+                    <h2 className="text-3xl font-bold text-white mb-2">{template.name}</h2>
+                    <p className="text-white/70 text-sm leading-relaxed">{template.description}</p>
+                    <div className="flex gap-3 mt-5 flex-wrap">
+                      <span className="px-3 py-1.5 bg-white/10 backdrop-blur-sm text-white text-xs font-semibold rounded-full border border-white/20">
+                        {template.plotWidth} × {template.plotLength} ft
+                      </span>
+                      <span className="px-3 py-1.5 bg-white/10 backdrop-blur-sm text-white text-xs font-semibold rounded-full border border-white/20 capitalize">
+                        {template.style.replace(/_/g, ' ')}
+                      </span>
+                      <span className="px-3 py-1.5 bg-white/10 backdrop-blur-sm text-white text-xs font-semibold rounded-full border border-white/20">
+                        {template.rooms.length} Rooms
+                      </span>
+                      {!isFree && costEstimate && (
+                        <span className="px-3 py-1.5 bg-primary/80 backdrop-blur-sm text-white text-xs font-semibold rounded-full border border-primary/40">
+                          Est. ₹{(costEstimate.total / 100000).toFixed(1)}L
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <div className="absolute top-6 right-6 bg-black/40 backdrop-blur-md text-white text-xs px-4 py-2 rounded-full flex items-center gap-2 border border-white/10">
+                  <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
+                  AI Render Complete
+                </div>
+              </div>
+              <div className="bg-gray-900 px-6 py-3 flex items-center justify-between border-t border-white/10">
+                <p className="text-white/40 text-xs">Switch to 3D Blueprint to explore the floor plan interactively</p>
+                <button
+                  onClick={() => setViewMode('3d')}
+                  className="text-xs text-primary font-semibold hover:text-primary/80 transition-colors flex items-center gap-1.5"
+                >
+                  View 3D Blueprint →
+                </button>
+              </div>
             </div>
-          }>
-            <Canvas shadows camera={{ position: [0, 60, 60], fov: 45 }}>
-              <ThreeScene template={template} recommendations={recommendations} viewMode={viewMode} />
-            </Canvas>
-          </Suspense>
+          )}
+
+          {/* Instructions Overlay for 3D/2D modes */}
+          {viewMode !== 'render' && (
+            <div className="absolute bottom-6 right-6 z-20 bg-black/60 backdrop-blur-md text-white text-xs px-4 py-2 rounded-full flex items-center gap-3">
+              <Info className="w-4 h-4 text-white/70" />
+              <span>{viewMode === '3d' ? 'Left click to rotate • Scroll to zoom • Right click to pan' : 'Scroll to zoom • Right click to pan'}</span>
+            </div>
+          )}
+
+          {viewMode !== 'render' && (
+            <Suspense fallback={
+              <div className="absolute inset-0 flex items-center justify-center z-30 bg-background/50 backdrop-blur-sm">
+                <Loader2 className="w-8 h-8 animate-spin text-primary" />
+              </div>
+            }>
+              <Canvas shadows camera={{ position: [0, 60, 60], fov: 45 }}>
+                <ThreeScene template={template} recommendations={recommendations} viewMode={viewMode as '3d' | '2d'} />
+              </Canvas>
+            </Suspense>
+          )}
 
         </main>
       </div>

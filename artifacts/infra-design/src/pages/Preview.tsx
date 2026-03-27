@@ -1,7 +1,7 @@
 import { useState, Suspense } from "react";
 import { useParams, Link } from "wouter";
 import { Canvas } from "@react-three/fiber";
-import { Download, Share2, Layers, Home, Zap, Droplets, ArrowLeft, Lock, FileText, IndianRupee } from "lucide-react";
+import { Download, Share2, Layers, Home, Zap, Droplets, ArrowLeft, Lock, FileText, IndianRupee, Info, Loader2 } from "lucide-react";
 import { useDesignDetails } from "@/hooks/use-infra-api";
 import { ThreeScene } from "@/components/viewer/ThreeScene";
 import { formatCurrency } from "@/lib/utils";

@@ -47,6 +47,15 @@ export function Navbar() {
             Pricing
           </a>
           <Link 
+            href="/marketplace" 
+            className={cn(
+              "text-sm font-medium transition-colors hover:text-primary",
+              location === "/marketplace" ? "text-primary" : "text-muted-foreground"
+            )}
+          >
+            Marketplace
+          </Link>
+          <Link 
             href="/upload" 
             className={cn(
               "text-sm font-medium transition-colors hover:text-primary",

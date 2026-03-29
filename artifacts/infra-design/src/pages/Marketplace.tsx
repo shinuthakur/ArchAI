@@ -93,24 +93,35 @@ export default function Marketplace() {
           <div className="max-w-7xl mx-auto">
             <h2 className="text-3xl font-bold mb-8">Room Inspiration</h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {ROOM_INSPIRATIONS.map((room, i) => (
+              {[
+                { name: "Living Room", count: 234, type: "living_room" },
+                { name: "Bedroom", count: 456, type: "bedroom" },
+                { name: "Kitchen", count: 789, type: "kitchen" },
+              ].map((room, i) => (
                 <motion.div
                   key={i}
                   initial={{ opacity: 0, y: 20 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
                   transition={{ delay: i * 0.1 }}
-                  className="group relative h-64 rounded-2xl overflow-hidden cursor-pointer"
                 >
-                  <img
-                    src={room.image}
-                    alt={room.name}
-                    className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex flex-col items-center justify-end p-6 text-center">
-                    <h3 className="text-2xl font-bold text-white">{room.name}</h3>
-                    <p className="text-white/70 text-sm">{room.count} ideas</p>
-                  </div>
+                  <Link
+                    href={`/room-ideas?type=${room.type}`}
+                    className="group relative h-64 rounded-2xl overflow-hidden cursor-pointer block"
+                  >
+                    <img
+                      src={ROOM_INSPIRATIONS[i]?.image}
+                      alt={room.name}
+                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex flex-col items-center justify-end p-6 text-center group-hover:from-black/80 transition-colors">
+                      <h3 className="text-2xl font-bold text-white">{room.name}</h3>
+                      <p className="text-white/70 text-sm">{room.count} ideas</p>
+                      <div className="mt-3 px-4 py-2 bg-white/20 backdrop-blur-md text-white text-xs font-semibold rounded-full opacity-0 group-hover:opacity-100 transition-opacity">
+                        Browse Ideas →
+                      </div>
+                    </div>
+                  </Link>
                 </motion.div>
               ))}
             </div>

@@ -27,8 +27,8 @@ const FEATURES = [
     bg: "bg-amber-500/10",
     borderActive: "border-amber-500/40",
     demo: {
-      image: `${import.meta.env.BASE_URL}images/floorplan-demo.png`,
-      caption: "Yellow lines show optimized electrical circuits routed through your home layout"
+      image: `${import.meta.env.BASE_URL}images/demo-wiring.png`,
+      caption: "Interactive 3D electrical wiring visualization with circuit paths and power distribution points"
     }
   },
   {
@@ -40,8 +40,8 @@ const FEATURES = [
     bg: "bg-cyan-500/10",
     borderActive: "border-cyan-500/40",
     demo: {
-      image: `${import.meta.env.BASE_URL}images/floorplan-demo.png`,
-      caption: "Blue lines show water supply and drainage routes planned for zero conflicts"
+      image: `${import.meta.env.BASE_URL}images/demo-plumbing.png`,
+      caption: "Interactive 3D plumbing system visualization showing water supply and drainage routes"
     }
   },
 ];

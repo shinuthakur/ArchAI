@@ -14,19 +14,19 @@ const SAMPLE_PRODUCTS: Product[] = [
     id: "1",
     name: "Modern Gray Sofa",
     price: 75000,
-    image: "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=300&h=250&fit=crop"
+    image: `${import.meta.env.BASE_URL}images/product-couch.png`
   },
   {
     id: "2",
     name: "Wooden Dining Set",
     price: 45000,
-    image: "https://images.unsplash.com/photo-1506493564760-3c526e775557?w=300&h=250&fit=crop"
+    image: `${import.meta.env.BASE_URL}images/product-dining.png`
   },
   {
     id: "3",
     name: "Comfort Bed Frame",
     price: 120000,
-    image: "https://images.unsplash.com/photo-1540932239986-310128078ceb?w=300&h=250&fit=crop"
+    image: `${import.meta.env.BASE_URL}images/product-bed.png`
   },
 ];
 

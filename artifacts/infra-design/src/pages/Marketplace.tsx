@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { motion } from "framer-motion";
-import { ShoppingCart, Search, Heart, Star, ArrowRight } from "lucide-react";
+import { ShoppingCart, Search, Heart, Star, ArrowRight, Eye } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 
 interface Product {
@@ -21,14 +21,14 @@ const ROOM_INSPIRATIONS = [
 ];
 
 const FEATURED_PRODUCTS: Product[] = [
-  { id: "1", name: "Designer Couch", category: "Furniture", price: 75000, image: "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=300&h=250&fit=crop", rating: 4.8, inStock: true },
-  { id: "2", name: "Dining Set", category: "Furniture", price: 45000, image: "https://images.unsplash.com/photo-1540932239986-310128078ceb?w=300&h=250&fit=crop", rating: 4.6, inStock: true },
-  { id: "3", name: "Modern Wall Tiles", category: "Tiles", price: 8500, image: "https://images.unsplash.com/photo-1557890213-6fef9e8d3e08?w=300&h=250&fit=crop", rating: 4.7, inStock: true },
-  { id: "4", name: "Gold Pendant Light", category: "Lighting", price: 12000, image: "https://images.unsplash.com/photo-1565636192335-14e55c2a033c?w=300&h=250&fit=crop", rating: 4.9, inStock: true },
-  { id: "5", name: "Comfort Bed", category: "Furniture", price: 120000, image: "https://images.unsplash.com/photo-1540932239986-310128078ceb?w=300&h=250&fit=crop", rating: 4.8, inStock: true },
-  { id: "6", name: "Wooden Chairs", category: "Furniture", price: 28000, image: "https://images.unsplash.com/photo-1506493564760-3c526e775557?w=300&h=250&fit=crop", rating: 4.5, inStock: true },
-  { id: "7", name: "Storage Cabinet", category: "Furniture", price: 32000, image: "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=300&h=250&fit=crop", rating: 4.6, inStock: true },
-  { id: "8", name: "Decorative Rug", category: "Décor", price: 15000, image: "https://images.unsplash.com/photo-1533090161692-a36cda7085e0?w=300&h=250&fit=crop", rating: 4.7, inStock: false },
+  { id: "1", name: "Designer Couch", category: "Furniture", price: 75000, image: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='250'%3E%3Crect fill='%238b6f47' width='300' height='250'/%3E%3Ctext x='50%25' y='50%25' font-size='24' fill='white' text-anchor='middle' dominant-baseline='middle'%3EDesigner Couch%3C/text%3E%3C/svg%3E", rating: 4.8, inStock: true },
+  { id: "2", name: "Dining Set", category: "Furniture", price: 45000, image: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='250'%3E%3Crect fill='%238b4513' width='300' height='250'/%3E%3Ctext x='50%25' y='50%25' font-size='24' fill='white' text-anchor='middle' dominant-baseline='middle'%3EDining Set%3C/text%3E%3C/svg%3E", rating: 4.6, inStock: true },
+  { id: "3", name: "Modern Wall Tiles", category: "Tiles", price: 8500, image: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='250'%3E%3Crect fill='%23d3d3d3' width='300' height='250'/%3E%3Ctext x='50%25' y='50%25' font-size='24' fill='%23333' text-anchor='middle' dominant-baseline='middle'%3EWall Tiles%3C/text%3E%3C/svg%3E", rating: 4.7, inStock: true },
+  { id: "4", name: "Gold Pendant Light", category: "Lighting", price: 12000, image: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='250'%3E%3Crect fill='%23ffd700' width='300' height='250'/%3E%3Ctext x='50%25' y='50%25' font-size='24' fill='%23333' text-anchor='middle' dominant-baseline='middle'%3EPendant Light%3C/text%3E%3C/svg%3E", rating: 4.9, inStock: true },
+  { id: "5", name: "Comfort Bed", category: "Furniture", price: 120000, image: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='250'%3E%3Crect fill='%23a9a9a9' width='300' height='250'/%3E%3Ctext x='50%25' y='50%25' font-size='24' fill='white' text-anchor='middle' dominant-baseline='middle'%3EComfort Bed%3C/text%3E%3C/svg%3E", rating: 4.8, inStock: true },
+  { id: "6", name: "Wooden Chairs", category: "Furniture", price: 28000, image: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='250'%3E%3Crect fill='%238b7355' width='300' height='250'/%3E%3Ctext x='50%25' y='50%25' font-size='24' fill='white' text-anchor='middle' dominant-baseline='middle'%3EWooden Chairs%3C/text%3E%3C/svg%3E", rating: 4.5, inStock: true },
+  { id: "7", name: "Storage Cabinet", category: "Furniture", price: 32000, image: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='250'%3E%3Crect fill='%236b4423' width='300' height='250'/%3E%3Ctext x='50%25' y='50%25' font-size='24' fill='white' text-anchor='middle' dominant-baseline='middle'%3EStorage Cabinet%3C/text%3E%3C/svg%3E", rating: 4.6, inStock: true },
+  { id: "8", name: "Decorative Rug", category: "Décor", price: 15000, image: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='250'%3E%3Crect fill='%23ff6b6b' width='300' height='250'/%3E%3Ctext x='50%25' y='50%25' font-size='24' fill='white' text-anchor='middle' dominant-baseline='middle'%3EDecorative Rug%3C/text%3E%3C/svg%3E", rating: 4.7, inStock: false },
 ];
 
 const PARTNER_BRANDS = [
@@ -39,6 +39,7 @@ const PARTNER_BRANDS = [
 ];
 
 export default function Marketplace() {
+  const [, setLocation] = useLocation();
   const [cart, setCart] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
@@ -183,18 +184,27 @@ export default function Marketplace() {
                         <span className="text-2xl font-bold text-foreground">₹{product.price.toLocaleString()}</span>
                       </div>
 
-                      <button
-                        onClick={() => addToCart(product.id)}
-                        disabled={!product.inStock}
-                        className={`w-full mt-4 py-3 rounded-xl font-semibold transition-all flex items-center justify-center gap-2 ${
-                          product.inStock
-                            ? "bg-gradient-to-r from-primary to-accent text-white hover:shadow-lg hover:shadow-primary/30 active:scale-95"
-                            : "bg-gray-200 text-gray-400 cursor-not-allowed"
-                        }`}
-                      >
-                        <ShoppingCart className="w-5 h-5" />
-                        {product.inStock ? "Add to Cart" : "Out of Stock"}
-                      </button>
+                      <div className="flex gap-2 mt-4">
+                        <button
+                          onClick={() => addToCart(product.id)}
+                          disabled={!product.inStock}
+                          className={`flex-1 py-3 rounded-xl font-semibold transition-all flex items-center justify-center gap-2 ${
+                            product.inStock
+                              ? "bg-gradient-to-r from-primary to-accent text-white hover:shadow-lg hover:shadow-primary/30 active:scale-95"
+                              : "bg-gray-200 text-gray-400 cursor-not-allowed"
+                          }`}
+                        >
+                          <ShoppingCart className="w-5 h-5" />
+                          {product.inStock ? "Add" : "Out"}
+                        </button>
+                        <button
+                          onClick={() => setLocation("/try-in-room")}
+                          className="flex-1 py-3 rounded-xl font-semibold bg-teal-50 border-2 border-teal-500 text-teal-600 hover:bg-teal-100 transition-all flex items-center justify-center gap-2"
+                        >
+                          <Eye className="w-5 h-5" />
+                          Try
+                        </button>
+                      </div>
                     </div>
                   </motion.div>
                 ))}

@@ -8,6 +8,7 @@ import Home from "./pages/Home";
 import Upload from "./pages/Upload";
 import Preview from "./pages/Preview";
 import Marketplace from "./pages/Marketplace";
+import TryInRoom from "./pages/TryInRoom";
 import NotFound from "./pages/not-found";
 
 const queryClient = new QueryClient({
@@ -26,6 +27,7 @@ function Router() {
       <Route path="/upload" component={Upload} />
       <Route path="/preview/:uploadId" component={Preview} />
       <Route path="/marketplace" component={Marketplace} />
+      <Route path="/try-in-room" component={TryInRoom} />
       <Route component={NotFound} />
     </Switch>
   );

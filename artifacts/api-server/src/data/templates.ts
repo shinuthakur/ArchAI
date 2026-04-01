@@ -564,6 +564,65 @@ export function getCostEstimate(
   };
 }
 
+// ─── LUXURY VILLA (COLONIAL / PALATIAL) ─────────────────────────────────────
+const LUXURY_VILLA_TEMPLATES: DesignTemplate[] = [
+  {
+    id: "luxury-villa-40x60",
+    name: "Heritage Luxury Villa 40×60",
+    style: "luxury_villa",
+    plotSize: "medium",
+    plotWidth: 40,
+    plotLength: 60,
+    description: "Colonial-style palatial villa with grand portico, double-height foyer, formal drawing room, banquet hall, private library, and landscaped courtyard. Opulent interiors with marble flooring throughout.",
+    rooms: [
+      { name: "Grand Portico", x: 12, y: 0, width: 16, length: 6, height: 14, color: "#D4AC0D" },
+      { name: "Double-Height Foyer", x: 10, y: 6, width: 20, length: 10, height: 18, color: "#BDC3C7" },
+      { name: "Formal Drawing Room", x: 0, y: 6, width: 10, length: 20, height: 14, color: "#C0392B" },
+      { name: "Banquet Hall / Dining", x: 30, y: 6, width: 10, length: 20, height: 14, color: "#E74C3C" },
+      { name: "Private Library", x: 0, y: 26, width: 10, length: 12, height: 12, color: "#8E44AD" },
+      { name: "Landscaped Courtyard", x: 10, y: 16, width: 20, length: 16, height: 0, color: "#A9DFBF" },
+      { name: "Kitchen Suite", x: 30, y: 26, width: 10, length: 12, height: 12, color: "#E67E22" },
+      { name: "Pantry & Staff Area", x: 30, y: 38, width: 10, length: 8, height: 10, color: "#95A5A6" },
+      { name: "Master Bedroom Suite", x: 0, y: 38, width: 18, length: 14, height: 12, color: "#9B59B6" },
+      { name: "Master Dressing Room", x: 0, y: 52, width: 10, length: 8, height: 10, color: "#A569BD" },
+      { name: "Master Ensuite Bath", x: 10, y: 52, width: 8, length: 8, height: 10, color: "#1ABC9C" },
+      { name: "Bedroom 2 Suite", x: 18, y: 38, width: 12, length: 12, height: 12, color: "#2980B9" },
+      { name: "Bedroom 3 Suite", x: 18, y: 50, width: 12, length: 10, height: 12, color: "#3498DB" },
+      { name: "Guest Room", x: 30, y: 46, width: 10, length: 14, height: 12, color: "#27AE60" },
+    ],
+  },
+  {
+    id: "luxury-villa-60x80",
+    name: "Heritage Luxury Villa 60×80",
+    style: "luxury_villa",
+    plotSize: "large",
+    plotWidth: 60,
+    plotLength: 80,
+    description: "Grand two-wing palatial estate with colonnade entrance, separate entertainment wing, home temple, private cinema, swimming pool terrace, staff quarters, and 5-car garage. Designed for elite Indian living.",
+    rooms: [
+      { name: "Colonnade Entrance", x: 20, y: 0, width: 20, length: 8, height: 16, color: "#D4AC0D" },
+      { name: "Grand Foyer", x: 15, y: 8, width: 30, length: 12, height: 20, color: "#BDC3C7" },
+      { name: "Formal Drawing Room", x: 0, y: 8, width: 15, length: 25, height: 16, color: "#C0392B" },
+      { name: "Formal Dining Hall", x: 45, y: 8, width: 15, length: 25, height: 16, color: "#E74C3C" },
+      { name: "Private Library & Study", x: 0, y: 33, width: 15, length: 15, height: 14, color: "#8E44AD" },
+      { name: "Home Temple (Mandir)", x: 0, y: 48, width: 12, length: 15, height: 14, color: "#F1C40F" },
+      { name: "Central Courtyard Pool", x: 15, y: 20, width: 30, length: 20, height: 0, color: "#AED6F1" },
+      { name: "Entertainment Lounge", x: 15, y: 40, width: 30, length: 15, height: 14, color: "#E67E22" },
+      { name: "Private Cinema Room", x: 45, y: 33, width: 15, length: 22, height: 12, color: "#2C3E50" },
+      { name: "Kitchen Suite", x: 45, y: 55, width: 15, length: 15, height: 12, color: "#D35400" },
+      { name: "Staff Quarters", x: 12, y: 48, width: 15, length: 15, height: 10, color: "#7F8C8D" },
+      { name: "Master Bedroom Wing", x: 0, y: 63, width: 25, length: 17, height: 14, color: "#9B59B6" },
+      { name: "Master Dressing Lounge", x: 25, y: 63, width: 10, length: 10, height: 12, color: "#A569BD" },
+      { name: "Master Luxury Bath", x: 25, y: 73, width: 10, length: 7, height: 12, color: "#1ABC9C" },
+      { name: "Bedroom Suite 2", x: 35, y: 63, width: 13, length: 17, height: 14, color: "#2980B9" },
+      { name: "Bedroom Suite 3", x: 48, y: 63, width: 12, length: 17, height: 14, color: "#3498DB" },
+      { name: "5-Car Garage", x: 0, y: 55, width: 20, length: 8, height: 14, color: "#ABB2B9" },
+    ],
+  },
+];
+
+(DESIGN_TEMPLATES as DesignTemplate[]).push(...LUXURY_VILLA_TEMPLATES);
+
 export function findBestTemplate(
   plotWidth: number,
   plotLength: number,
@@ -580,6 +639,7 @@ export function findBestTemplate(
     compact_urban: "compact_urban",
     modern_minimalist: "modern_minimalist",
     traditional_haveli: "traditional_haveli",
+    luxury_villa: "luxury_villa",
   };
 
   const normalizedStyle = styleMap[style] || "modern";

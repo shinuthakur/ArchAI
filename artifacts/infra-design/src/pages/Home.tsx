@@ -83,7 +83,7 @@ const DESIGNS: { title: string; subtitle: string; image: string; tags: string[];
     tags: ["60×80 ft", "5+ BHK", "Grand"],
     rating: "5.0",
     category: "Luxury",
-    style: "traditional_haveli",
+    style: "luxury_villa",
   },
   {
     title: "Compact Urban Home",
@@ -353,7 +353,7 @@ export default function Home() {
                       </div>
                     </div>
                     <Link
-                      href="/upload"
+                      href={`/upload?style=${design.style}`}
                       className="mt-4 w-full py-2.5 rounded-xl text-sm font-semibold text-primary border-2 border-primary/30 hover:bg-primary hover:text-white hover:border-primary flex items-center justify-center gap-1.5 transition-all duration-200"
                     >
                       Design This Style <ArrowRight className="w-3.5 h-3.5" />

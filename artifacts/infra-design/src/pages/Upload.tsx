@@ -1,5 +1,5 @@
 import { useState, useCallback } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { useDropzone } from "react-dropzone";
 import { Upload as UploadIcon, Image as ImageIcon, X, AlertCircle, Camera, Loader2, Info, CheckCircle2 } from "lucide-react";
 import { motion } from "framer-motion";
@@ -9,13 +9,16 @@ import type { UploadPlotBodyTier, UploadPlotBodyPlotStyle } from "@workspace/api
 
 export default function Upload() {
   const [, setLocation] = useLocation();
+  const search = useSearch();
+  const queryStyle = new URLSearchParams(search).get("style") as UploadPlotBodyPlotStyle | null;
+
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   
   // Form State
   const [width, setWidth] = useState<string>("30");
   const [length, setLength] = useState<string>("40");
-  const [style, setStyle] = useState<UploadPlotBodyPlotStyle>("modern");
+  const [style, setStyle] = useState<UploadPlotBodyPlotStyle>(queryStyle || "modern");
   const [tier, setTier] = useState<UploadPlotBodyTier>("basic");
 
   const uploadMutation = useUploadPlotMutation();
@@ -171,7 +174,7 @@ export default function Upload() {
                   className="w-full px-4 py-3 rounded-xl bg-background border-2 border-border focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all appearance-none"
                 >
                   <optgroup label="Modern Styles">
-                    <option value="modern">Modern (Standard)</option>
+                    <option value="modern">Modern Villa (Standard)</option>
                     <option value="modern_minimalist">Modern Minimalist — 1 &amp; 2 Story</option>
                   </optgroup>
                   <optgroup label="Traditional Indian Styles">
@@ -179,7 +182,10 @@ export default function Upload() {
                     <option value="traditional_haveli">Traditional Haveli — 1 &amp; 2 Story</option>
                   </optgroup>
                   <optgroup label="Urban Styles">
-                    <option value="compact_urban">Compact Urban — 1 &amp; 2 Story</option>
+                    <option value="compact_urban">Urban Compact</option>
+                  </optgroup>
+                  <optgroup label="Luxury Styles">
+                    <option value="luxury_villa">Heritage Luxury Villa (Colonial)</option>
                   </optgroup>
                 </select>
               </div>

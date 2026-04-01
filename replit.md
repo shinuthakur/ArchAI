@@ -42,13 +42,36 @@ AI-powered home plot design tool for the Indian market. Users upload a plot imag
 
 ### Features
 - **Home page**: Hero, value proposition, 3-tier pricing (Free / Basic ₹999 / Premium ₹2499)
-- **Upload page**: Drag-and-drop plot image upload, plot dimensions, style, tier selection
+- **Upload page**: Drag-and-drop plot image upload, plot dimensions, style, tier selection (5 styles with grouped options)
 - **Preview page**: Interactive Three.js 3D viewer with rooms, wiring (yellow), plumbing (blue), floor plan mode
-- **Design templates**: 7 templates across modern/traditional_indian/compact_urban styles in small/medium/large plots
+- **Design templates**: 13 templates across 5 styles (modern, modern_minimalist, traditional_indian, traditional_haveli, compact_urban) covering 1-story & 2-story configurations
+- **New Indian Home Models**: Modern Minimalist 1&2 story, Traditional Haveli 1&2 story (with Chowk/Zenana/Jharokha), Compact Urban 1&2 story
 - **Infrastructure recommendations**: Electrical circuits, plumbing, smart home (premium), solar (premium)
 - **Cost estimation**: INR-based rough cost breakdown (shown for basic/premium tiers)
 - **Watermark**: Free tier gets watermark overlay on 3D view
 - **Nearby vendors** (mock), material breakdown: premium tier only
+
+### Authentication (Phone OTP)
+- **Phone OTP login**: Users enter Indian mobile (+91) number, receive 6-digit OTP
+- **Dev mode**: OTP shown on screen in development (no SMS service needed)
+- **JWT tokens**: 30-day expiry, stored in localStorage
+- **New user flow**: Name collection step for first-time users
+- **Routes**: POST /api/auth/send-otp, POST /api/auth/verify-otp, GET /api/auth/me
+- **DB**: users table with phone (unique), name columns
+
+### AI Chatbot (ArchAI Assistant)
+- **Floating chatbot**: Bottom-right chat button with animated panel
+- **Architecture focus**: GPT-5.2 model with Indian architecture system prompt
+- **Streaming responses**: SSE streaming via POST /api/chat/message
+- **Suggested questions**: Pre-loaded relevant architecture questions
+- **Context**: Vastu, Indian building codes, material pricing in INR
+
+### Cart & Checkout
+- **Global CartContext**: Persistent cart state across all pages
+- **Cart drawer**: Slide-in drawer with item management, quantity controls
+- **Checkout page**: Delivery info form, payment method (UPI/Card/COD), order summary
+- **Free delivery**: Above ₹5,000 order value
+- **Navbar cart icon**: Badge showing item count
 
 ### Frontend Libraries
 - React + Vite + TypeScript

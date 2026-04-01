@@ -2,8 +2,8 @@ import { createContext, useContext, useState, useEffect, type ReactNode } from "
 
 interface User {
   id: number;
-  name: string;
-  email: string;
+  name: string | null;
+  phone: string;
 }
 
 interface AuthContextType {
@@ -30,9 +30,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         headers: { Authorization: `Bearer ${savedToken}` },
       })
         .then((r) => r.json())
-        .then((data) => {
-          if (data.id) {
-            setUser(data);
+        .then((data: unknown) => {
+          const d = data as { id?: number; phone?: string; name?: string | null };
+          if (d.id) {
+            setUser({ id: d.id, name: d.name ?? null, phone: d.phone! });
             setToken(savedToken);
           } else {
             localStorage.removeItem("archai_token");

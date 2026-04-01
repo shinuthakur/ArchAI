@@ -170,9 +170,17 @@ export default function Upload() {
                   onChange={(e) => setStyle(e.target.value as UploadPlotBodyPlotStyle)}
                   className="w-full px-4 py-3 rounded-xl bg-background border-2 border-border focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all appearance-none"
                 >
-                  <option value="modern">Modern Minimalist</option>
-                  <option value="traditional_indian">Traditional Indian (Vastu)</option>
-                  <option value="compact_urban">Compact Urban</option>
+                  <optgroup label="Modern Styles">
+                    <option value="modern">Modern (Standard)</option>
+                    <option value="modern_minimalist">Modern Minimalist — 1 &amp; 2 Story</option>
+                  </optgroup>
+                  <optgroup label="Traditional Indian Styles">
+                    <option value="traditional_indian">Traditional Indian (Vastu)</option>
+                    <option value="traditional_haveli">Traditional Haveli — 1 &amp; 2 Story</option>
+                  </optgroup>
+                  <optgroup label="Urban Styles">
+                    <option value="compact_urban">Compact Urban — 1 &amp; 2 Story</option>
+                  </optgroup>
                 </select>
               </div>
 

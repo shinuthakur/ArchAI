@@ -3,6 +3,7 @@ import { Link, useLocation } from "wouter";
 import { motion } from "framer-motion";
 import { ShoppingCart, Search, Heart, Star, ArrowRight, Eye } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
+import { useCart } from "@/contexts/CartContext";
 
 interface Product {
   id: string;
@@ -40,7 +41,7 @@ const PARTNER_BRANDS = [
 
 export default function Marketplace() {
   const [, setLocation] = useLocation();
-  const [cart, setCart] = useState<string[]>([]);
+  const { addItem } = useCart();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
 
@@ -52,11 +53,14 @@ export default function Marketplace() {
       p.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const addToCart = (productId: string) => {
-    setCart([...cart, productId]);
-    setTimeout(() => {
-      alert("✅ Product added to cart!");
-    }, 100);
+  const addToCart = (product: Product) => {
+    addItem({
+      id: product.id,
+      name: product.name,
+      price: product.price,
+      category: product.category,
+      image: product.image,
+    });
   };
 
   return (
@@ -197,7 +201,7 @@ export default function Marketplace() {
 
                       <div className="flex gap-2 mt-4">
                         <button
-                          onClick={() => addToCart(product.id)}
+                          onClick={() => addToCart(product)}
                           disabled={!product.inStock}
                           className={`flex-1 py-3 rounded-xl font-semibold transition-all flex items-center justify-center gap-2 ${
                             product.inStock

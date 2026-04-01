@@ -109,12 +109,11 @@ export function ThreeScene({ template, recommendations, viewMode }: ThreeScenePr
               {/* Room Label */}
               <Text
                 position={[0, (height / 2) + 2, 0]}
-                rotation={[-Math.PI / 2, 0, 0]} // Lay flat to face camera in top-down
+                rotation={[-Math.PI / 2, 0, 0]}
                 fontSize={4}
                 color="#1e293b"
                 anchorX="center"
                 anchorY="middle"
-                font="https://fonts.gstatic.com/s/manrope/v14/xn7gYHE41ni1AdIRggexSg.woff"
               >
                 {room.name}
               </Text>

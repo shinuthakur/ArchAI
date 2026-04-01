@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
-import { BrainCircuit, CheckCircle2, Cuboid, Droplets, Zap, ArrowRight, ChevronRight, Star } from "lucide-react";
+import { BrainCircuit, CheckCircle2, Cuboid, Droplets, Zap, ArrowRight, ChevronRight, Star, SlidersHorizontal } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 
 const FEATURES = [
@@ -46,32 +46,61 @@ const FEATURES = [
   },
 ];
 
-const DESIGNS = [
+type DesignCategory = "All" | "Compact" | "Modern" | "Traditional" | "Luxury";
+
+const DESIGNS: { title: string; subtitle: string; image: string; tags: string[]; rating: string; category: DesignCategory; style: string }[] = [
   {
-    title: "Modern Villa",
-    subtitle: "Contemporary minimalist",
-    image: `${import.meta.env.BASE_URL}images/home-modern.png`,
-    tags: ["30×60 ft", "3 BHK", "Modern"],
+    title: "Modern Family Villa",
+    subtitle: "2-storey contemporary design",
+    image: `${import.meta.env.BASE_URL}images/house-modern-30x50.jpg`,
+    tags: ["30×50 ft", "3 BHK", "2 Floors"],
     rating: "4.9",
+    category: "Modern",
+    style: "modern_minimalist",
   },
   {
-    title: "Traditional Haveli",
-    subtitle: "Vastu-compliant heritage",
-    image: `${import.meta.env.BASE_URL}images/home-traditional.png`,
-    tags: ["40×80 ft", "4 BHK", "Traditional"],
+    title: "Open-Plan 3BHK",
+    subtitle: "Isometric floor plan view",
+    image: `${import.meta.env.BASE_URL}images/floorplan-3br-isometric.jpg`,
+    tags: ["1000 sq ft", "3 BHK", "Modern"],
     rating: "4.8",
+    category: "Modern",
+    style: "modern",
   },
   {
-    title: "Urban Compact",
-    subtitle: "Smart space optimization",
-    image: `${import.meta.env.BASE_URL}images/home-urban.png`,
-    tags: ["20×40 ft", "2 BHK", "Urban"],
+    title: "Vastu Triple-Storey",
+    subtitle: "3-floor Vastu-compliant home",
+    image: `${import.meta.env.BASE_URL}images/house-vastu-35x45.jpg`,
+    tags: ["35×45 ft", "4 BHK", "Vastu"],
+    rating: "4.9",
+    category: "Traditional",
+    style: "traditional_indian",
+  },
+  {
+    title: "Heritage Luxury Villa",
+    subtitle: "Colonial palatial architecture",
+    image: `${import.meta.env.BASE_URL}images/house-luxury-villa.jpg`,
+    tags: ["60×80 ft", "5+ BHK", "Grand"],
+    rating: "5.0",
+    category: "Luxury",
+    style: "traditional_haveli",
+  },
+  {
+    title: "Compact Urban Home",
+    subtitle: "2-storey small-plot design",
+    image: `${import.meta.env.BASE_URL}images/house-compact-urban.jpg`,
+    tags: ["20×30 ft", "2 BHK", "1–2 Floors"],
     rating: "4.7",
+    category: "Compact",
+    style: "compact_urban",
   },
 ];
 
+const CATEGORIES: DesignCategory[] = ["All", "Compact", "Modern", "Traditional", "Luxury"];
+
 export default function Home() {
   const [activeFeature, setActiveFeature] = useState(0);
+  const [activeCategory, setActiveCategory] = useState<DesignCategory>("All");
 
   return (
     <div className="min-h-screen bg-background flex flex-col relative overflow-hidden">
@@ -254,58 +283,85 @@ export default function Home() {
 
         {/* Indian Designs Gallery */}
         <section className="px-6 py-16 max-w-7xl mx-auto">
-          <div className="text-center mb-12">
+          <div className="text-center mb-10">
             <h2 className="text-3xl md:text-4xl font-bold">Inspired by Indian Architecture</h2>
             <p className="mt-4 text-muted-foreground max-w-xl mx-auto">
-              From traditional havelis to modern villas — our AI understands Indian architectural styles, vastu principles, and local building requirements.
+              From compact urban homes to grand luxury villas — browse real-world Indian architectural styles and generate yours in seconds.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {DESIGNS.map((design, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: "-80px" }}
-                transition={{ duration: 0.5, delay: i * 0.12 }}
-                className="group relative bg-card rounded-3xl overflow-hidden border border-border shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1"
+          {/* Category Filter */}
+          <div className="flex items-center justify-center gap-2 mb-10 flex-wrap">
+            <SlidersHorizontal className="w-4 h-4 text-muted-foreground mr-1" />
+            {CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                onClick={() => setActiveCategory(cat)}
+                className={`px-4 py-2 rounded-full text-sm font-semibold transition-all duration-200 ${
+                  activeCategory === cat
+                    ? "bg-primary text-white shadow-md shadow-primary/30"
+                    : "bg-card border border-border text-muted-foreground hover:border-primary/50 hover:text-foreground"
+                }`}
               >
-                <div className="aspect-video relative overflow-hidden">
-                  <img
-                    src={design.image}
-                    alt={design.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
-                  <div className="absolute bottom-3 left-3 flex gap-2 flex-wrap">
-                    {design.tags.map((tag, j) => (
-                      <span key={j} className="text-xs text-white bg-white/20 backdrop-blur-sm px-2 py-1 rounded-full font-medium">
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-                <div className="p-5">
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <h3 className="font-bold text-foreground">{design.title}</h3>
-                      <p className="text-sm text-muted-foreground mt-0.5">{design.subtitle}</p>
-                    </div>
-                    <div className="flex items-center gap-1 text-amber-500 text-sm font-semibold">
-                      <Star className="w-4 h-4 fill-amber-500" />
-                      {design.rating}
-                    </div>
-                  </div>
-                  <Link
-                    href="/upload"
-                    className="mt-4 w-full py-2.5 rounded-xl text-sm font-semibold text-primary border-2 border-primary/30 hover:bg-primary hover:text-white hover:border-primary flex items-center justify-center gap-1.5 transition-all duration-200"
-                  >
-                    Design This Style <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                </div>
-              </motion.div>
+                {cat}
+              </button>
             ))}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <AnimatePresence mode="popLayout">
+              {DESIGNS.filter(d => activeCategory === "All" || d.category === activeCategory).map((design, i) => (
+                <motion.div
+                  key={design.title}
+                  layout
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.95 }}
+                  transition={{ duration: 0.35, delay: i * 0.08 }}
+                  className="group relative bg-card rounded-3xl overflow-hidden border border-border shadow-md hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
+                >
+                  <div className="aspect-[4/3] relative overflow-hidden">
+                    <img
+                      src={design.image}
+                      alt={design.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+                    {/* Category badge */}
+                    <div className="absolute top-3 left-3">
+                      <span className="text-xs font-bold text-white bg-primary/80 backdrop-blur-sm px-2.5 py-1 rounded-full">
+                        {design.category}
+                      </span>
+                    </div>
+                    <div className="absolute bottom-3 left-3 flex gap-1.5 flex-wrap">
+                      {design.tags.map((tag, j) => (
+                        <span key={j} className="text-xs text-white bg-white/20 backdrop-blur-sm px-2 py-1 rounded-full font-medium border border-white/10">
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="p-5">
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <h3 className="font-bold text-foreground">{design.title}</h3>
+                        <p className="text-sm text-muted-foreground mt-0.5">{design.subtitle}</p>
+                      </div>
+                      <div className="flex items-center gap-1 text-amber-500 text-sm font-semibold shrink-0 ml-2">
+                        <Star className="w-4 h-4 fill-amber-500" />
+                        {design.rating}
+                      </div>
+                    </div>
+                    <Link
+                      href="/upload"
+                      className="mt-4 w-full py-2.5 rounded-xl text-sm font-semibold text-primary border-2 border-primary/30 hover:bg-primary hover:text-white hover:border-primary flex items-center justify-center gap-1.5 transition-all duration-200"
+                    >
+                      Design This Style <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                </motion.div>
+              ))}
+            </AnimatePresence>
           </div>
         </section>
 

@@ -12,9 +12,11 @@ export default function Preview() {
   const { data, isLoading, isError } = useDesignDetails(uploadId);
   
   const STYLE_IMAGES: Record<string, string> = {
-    modern: "/images/home-modern.png",
-    traditional_indian: "/images/home-traditional.png",
-    compact_urban: "/images/home-urban.png",
+    modern: "/images/house-modern-30x50.jpg",
+    modern_minimalist: "/images/house-modern-30x50.jpg",
+    traditional_indian: "/images/house-vastu-35x45.jpg",
+    traditional_haveli: "/images/house-luxury-villa.jpg",
+    compact_urban: "/images/house-compact-urban.jpg",
   };
 
   const [viewMode, setViewMode] = useState<'render' | '3d' | '2d'>('render');

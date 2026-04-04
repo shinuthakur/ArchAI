@@ -539,7 +539,18 @@ export function getCostEstimate(
   tier: string,
 ): CostEstimate {
   const area = template.plotWidth * template.plotLength;
-  const ratePerSqFt = template.style === "modern" ? 1800 : template.style === "traditional_indian" ? 1500 : 1600;
+  const rateMap: Record<string, number> = {
+    modern: 1800,
+    modern_minimalist: 1900,
+    traditional_indian: 1500,
+    traditional_haveli: 1700,
+    compact_urban: 1600,
+    luxury_villa: 2800,
+    kerala_traditional: 1650,
+    south_dravidian: 1600,
+    northeast_tribal: 1200,
+  };
+  const ratePerSqFt = rateMap[template.style] ?? 1600;
 
   const construction = area * ratePerSqFt;
   const electrical = area * 120;
@@ -623,6 +634,157 @@ const LUXURY_VILLA_TEMPLATES: DesignTemplate[] = [
 
 (DESIGN_TEMPLATES as DesignTemplate[]).push(...LUXURY_VILLA_TEMPLATES);
 
+// ─── KERALA TRADITIONAL (NALUKETTU / THARAVAD) ───────────────────────────────
+const KERALA_TRADITIONAL_TEMPLATES: DesignTemplate[] = [
+  {
+    id: "kerala-traditional-20x40",
+    name: "Kerala Nalukettu 20×40",
+    style: "kerala_traditional",
+    plotSize: "small",
+    plotWidth: 20,
+    plotLength: 40,
+    description: "Classic Kerala Nalukettu layout with central Nadumuttam (open courtyard), Poomukham entrance verandah, Adukala (kitchen) in the south-east, Puja room in the north-east, and Ara store. Teak wood pillars and sloped red Mangalore tile roof.",
+    rooms: [
+      { name: "Poomukham (Entrance Verandah)", x: 4, y: 0, width: 12, length: 5, height: 10, color: "#B7950B" },
+      { name: "Vadakkini (North Room / Sitting)", x: 0, y: 5, width: 20, length: 10, height: 10, color: "#E74C3C" },
+      { name: "Nadumuttam (Courtyard)", x: 4, y: 15, width: 12, length: 10, height: 0, color: "#A9DFBF" },
+      { name: "Padinjarettam (West Room)", x: 0, y: 15, width: 4, length: 10, height: 10, color: "#D4AC0D" },
+      { name: "Kizhakkethattu (East Room / Dining)", x: 16, y: 15, width: 4, length: 10, height: 10, color: "#E67E22" },
+      { name: "Adukala (Kitchen)", x: 10, y: 25, width: 10, length: 8, height: 10, color: "#D35400" },
+      { name: "Ara (Grain Store)", x: 0, y: 25, width: 10, length: 5, height: 10, color: "#95A5A6" },
+      { name: "Puja Room (Thidappu)", x: 0, y: 30, width: 6, length: 6, height: 10, color: "#F1C40F" },
+      { name: "Bedroom 1 (Thookkam)", x: 6, y: 33, width: 14, length: 7, height: 10, color: "#8E44AD" },
+      { name: "Kuli Muri (Bathroom)", x: 14, y: 26, width: 6, length: 7, height: 9, color: "#1ABC9C" },
+    ],
+  },
+  {
+    id: "kerala-traditional-30x60",
+    name: "Kerala Tharavad 30×60",
+    style: "kerala_traditional",
+    plotSize: "medium",
+    plotWidth: 30,
+    plotLength: 60,
+    description: "Spacious Kerala Tharavad (ancestral home) with four-wing Nalukettu around a central open courtyard, separate Adukala wing, Nalambalam prayer hall, paddy store, elephant yard, and traditional sloped Mangalore tile roof with carved wooden rafters.",
+    rooms: [
+      { name: "Padippura (Gateway)", x: 10, y: 0, width: 10, length: 4, height: 12, color: "#B7950B" },
+      { name: "Poomukham (Entrance Hall)", x: 5, y: 4, width: 20, length: 7, height: 11, color: "#D4AC0D" },
+      { name: "Vadakkini (North Wing)", x: 0, y: 11, width: 30, length: 10, height: 11, color: "#E74C3C" },
+      { name: "Nadumuttam (Central Courtyard)", x: 6, y: 21, width: 18, length: 16, height: 0, color: "#A9DFBF" },
+      { name: "Padinjarettam (West Wing)", x: 0, y: 21, width: 6, length: 16, height: 11, color: "#C0392B" },
+      { name: "Kizhakkethattu (East Wing)", x: 24, y: 21, width: 6, length: 16, height: 11, color: "#E67E22" },
+      { name: "Thekkini (South Wing / Sitting)", x: 0, y: 37, width: 30, length: 10, height: 11, color: "#8E44AD" },
+      { name: "Adukala (Kitchen)", x: 18, y: 47, width: 12, length: 10, height: 10, color: "#D35400" },
+      { name: "Nalambalam (Prayer Hall)", x: 0, y: 47, width: 10, length: 8, height: 11, color: "#F1C40F" },
+      { name: "Ara (Paddy Store)", x: 0, y: 55, width: 8, length: 5, height: 10, color: "#95A5A6" },
+      { name: "Master Bedroom (Thookkam)", x: 10, y: 47, width: 8, length: 13, height: 10, color: "#9B59B6" },
+      { name: "Bedroom 2", x: 18, y: 57, width: 12, length: 3, height: 10, color: "#2980B9" },
+      { name: "Bathroom 1 (Kuli Muri)", x: 8, y: 55, width: 10, length: 5, height: 9, color: "#1ABC9C" },
+    ],
+  },
+];
+
+// ─── SOUTH INDIAN DRAVIDIAN (CHETTINAD / TAMIL STYLE) ────────────────────────
+const SOUTH_DRAVIDIAN_TEMPLATES: DesignTemplate[] = [
+  {
+    id: "south-dravidian-20x40",
+    name: "South Indian Chettinad 20×40",
+    style: "south_dravidian",
+    plotSize: "small",
+    plotWidth: 20,
+    plotLength: 40,
+    description: "Authentic South Indian Chettinad layout with pillared Thinnai verandah, grand Saadham hall, inner Aynguradu (second hall), traditional Kottu kitchen in south-east, and Kolam entrance. Granite floors, Athangudi tiles, and terracotta roof.",
+    rooms: [
+      { name: "Thinnai (Pillared Verandah)", x: 2, y: 0, width: 16, length: 6, height: 10, color: "#B7950B" },
+      { name: "Saadham (Grand Hall)", x: 0, y: 6, width: 20, length: 12, height: 11, color: "#C0392B" },
+      { name: "Aynguradu (Inner Hall)", x: 0, y: 18, width: 20, length: 8, height: 10, color: "#E74C3C" },
+      { name: "Mutram (Inner Courtyard)", x: 6, y: 26, width: 8, length: 6, height: 0, color: "#A9DFBF" },
+      { name: "Kottu (Kitchen)", x: 14, y: 26, width: 6, length: 8, height: 10, color: "#D35400" },
+      { name: "Ammanai (Dining Area)", x: 0, y: 26, width: 6, length: 8, height: 10, color: "#E67E22" },
+      { name: "Bedroom 1 (Thookkam)", x: 0, y: 34, width: 12, length: 6, height: 10, color: "#8E44AD" },
+      { name: "Bedroom 2", x: 12, y: 34, width: 8, length: 6, height: 10, color: "#2980B9" },
+      { name: "Puja Room (Thevar Kottam)", x: 14, y: 18, width: 6, length: 8, height: 10, color: "#F1C40F" },
+      { name: "Bathroom (Kakkoos)", x: 0, y: 18, width: 4, length: 8, height: 9, color: "#1ABC9C" },
+    ],
+  },
+  {
+    id: "south-dravidian-30x60",
+    name: "South Indian Dravidian 30×60",
+    style: "south_dravidian",
+    plotSize: "medium",
+    plotWidth: 30,
+    plotLength: 60,
+    description: "Spacious South Indian Dravidian home inspired by Chettinad mansions. Features a grand Thinnai with sculpted granite pillars, large open Saadham, two inner courtyards, family puja shrine, formal dining hall, and 3 bedrooms. Athangudi tile floors and sloped Mangalore tile roof.",
+    rooms: [
+      { name: "Padithurai (Entrance Gate)", x: 10, y: 0, width: 10, length: 4, height: 12, color: "#B7950B" },
+      { name: "Thinnai (Granite Verandah)", x: 2, y: 4, width: 26, length: 8, height: 11, color: "#D4AC0D" },
+      { name: "Saadham (Grand Sitting Hall)", x: 0, y: 12, width: 30, length: 14, height: 12, color: "#C0392B" },
+      { name: "First Mutram (Courtyard 1)", x: 8, y: 26, width: 14, length: 8, height: 0, color: "#A9DFBF" },
+      { name: "Aynguradu (Inner Hall)", x: 0, y: 26, width: 8, length: 8, height: 10, color: "#E74C3C" },
+      { name: "Puja Kottam (Shrine Room)", x: 22, y: 26, width: 8, length: 8, height: 11, color: "#F1C40F" },
+      { name: "Ammanai (Dining Hall)", x: 0, y: 34, width: 14, length: 12, height: 10, color: "#E67E22" },
+      { name: "Kottu (Kitchen)", x: 20, y: 34, width: 10, length: 12, height: 10, color: "#D35400" },
+      { name: "Second Mutram (Courtyard 2)", x: 14, y: 34, width: 6, length: 12, height: 0, color: "#A9DFBF" },
+      { name: "Master Bedroom (Thookkam)", x: 0, y: 46, width: 16, length: 14, height: 10, color: "#8E44AD" },
+      { name: "Bedroom 2", x: 16, y: 46, width: 14, length: 10, height: 10, color: "#2980B9" },
+      { name: "Bedroom 3", x: 16, y: 56, width: 14, length: 4, height: 10, color: "#27AE60" },
+      { name: "Bathroom 1", x: 0, y: 56, width: 8, length: 4, height: 9, color: "#1ABC9C" },
+      { name: "Store (Samaan Kottam)", x: 8, y: 56, width: 8, length: 4, height: 9, color: "#95A5A6" },
+    ],
+  },
+];
+
+// ─── NORTH EAST INDIA (ASSAM / MEGHALAYA / SIKKIM TRIBAL) ────────────────────
+const NORTHEAST_TRIBAL_TEMPLATES: DesignTemplate[] = [
+  {
+    id: "northeast-tribal-20x30",
+    name: "Assam Stilt Home 20×30",
+    style: "northeast_tribal",
+    plotSize: "small",
+    plotWidth: 20,
+    plotLength: 30,
+    description: "Traditional North East Indian stilt home (Chang Ghar) inspired by Assamese and Bodo architecture. Raised bamboo-and-wood platform, open verandah (Bari), community hall, kitchen with hearth, and grain store. Sloped thatched/CGI sheet roof for heavy rainfall.",
+    rooms: [
+      { name: "Stilt Base & Ladder Entry", x: 6, y: 0, width: 8, length: 4, height: 6, color: "#7F8C8D" },
+      { name: "Bari (Open Verandah)", x: 0, y: 4, width: 20, length: 6, height: 8, color: "#D4AC0D" },
+      { name: "Ghar (Main Living Area)", x: 0, y: 10, width: 12, length: 10, height: 9, color: "#E74C3C" },
+      { name: "Bhet Ghar (Guest / Community Hall)", x: 12, y: 10, width: 8, length: 10, height: 9, color: "#C0392B" },
+      { name: "Rannaghor (Kitchen + Hearth)", x: 0, y: 20, width: 10, length: 8, height: 9, color: "#D35400" },
+      { name: "Aita Ghor (Elder's Bedroom)", x: 10, y: 20, width: 10, length: 8, height: 9, color: "#8E44AD" },
+      { name: "Gola (Grain Store)", x: 0, y: 27, width: 8, length: 3, height: 9, color: "#95A5A6" },
+      { name: "Toiletry Block", x: 14, y: 27, width: 6, length: 3, height: 8, color: "#1ABC9C" },
+    ],
+  },
+  {
+    id: "northeast-tribal-25x50",
+    name: "North East Hill Home 25×50",
+    style: "northeast_tribal",
+    plotSize: "medium",
+    plotWidth: 25,
+    plotLength: 50,
+    description: "Contemporary North East Indian hill home blending traditional Assamese Chang Ghar stilt principles with modern comforts. Features a panoramic verandah, community living hall, separate kitchen wing with traditional Chullah, 3 bedrooms, a prayer corner, and a bamboo-garden terrace. Suited to the hilly terrain of Sikkim and Meghalaya.",
+    rooms: [
+      { name: "Chang (Stilt Platform Entrance)", x: 8, y: 0, width: 9, length: 5, height: 6, color: "#7F8C8D" },
+      { name: "Bari (Panoramic Verandah)", x: 0, y: 5, width: 25, length: 7, height: 9, color: "#D4AC0D" },
+      { name: "Sitting Hall (Bhet Ghar)", x: 0, y: 12, width: 14, length: 12, height: 10, color: "#E74C3C" },
+      { name: "Prayer Corner (Dev Ghor)", x: 14, y: 12, width: 11, length: 7, height: 10, color: "#F1C40F" },
+      { name: "Dining (Khabar Ghor)", x: 14, y: 19, width: 11, length: 5, height: 10, color: "#E67E22" },
+      { name: "Rannaghor (Kitchen + Hearth)", x: 0, y: 24, width: 12, length: 10, height: 9, color: "#D35400" },
+      { name: "Aita Ghor (Master Bedroom)", x: 12, y: 24, width: 13, length: 10, height: 10, color: "#8E44AD" },
+      { name: "Bedroom 2", x: 0, y: 34, width: 12, length: 10, height: 9, color: "#2980B9" },
+      { name: "Bedroom 3", x: 12, y: 34, width: 13, length: 10, height: 9, color: "#27AE60" },
+      { name: "Gola (Grain & Store)", x: 0, y: 44, width: 8, length: 6, height: 9, color: "#95A5A6" },
+      { name: "Bathroom 1", x: 8, y: 44, width: 8, length: 3, height: 9, color: "#1ABC9C" },
+      { name: "Bamboo Garden Terrace", x: 16, y: 44, width: 9, length: 6, height: 3, color: "#A9DFBF" },
+    ],
+  },
+];
+
+(DESIGN_TEMPLATES as DesignTemplate[]).push(
+  ...KERALA_TRADITIONAL_TEMPLATES,
+  ...SOUTH_DRAVIDIAN_TEMPLATES,
+  ...NORTHEAST_TRIBAL_TEMPLATES,
+);
+
 export function findBestTemplate(
   plotWidth: number,
   plotLength: number,
@@ -640,6 +802,9 @@ export function findBestTemplate(
     modern_minimalist: "modern_minimalist",
     traditional_haveli: "traditional_haveli",
     luxury_villa: "luxury_villa",
+    kerala_traditional: "kerala_traditional",
+    south_dravidian: "south_dravidian",
+    northeast_tribal: "northeast_tribal",
   };
 
   const normalizedStyle = styleMap[style] || "modern";

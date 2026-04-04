@@ -187,6 +187,13 @@ export default function Upload() {
                   <optgroup label="Luxury Styles">
                     <option value="luxury_villa">Heritage Luxury Villa (Colonial)</option>
                   </optgroup>
+                  <optgroup label="South Indian Styles">
+                    <option value="kerala_traditional">Kerala Traditional (Nalukettu / Tharavad)</option>
+                    <option value="south_dravidian">South Indian Dravidian (Chettinad / Tamil)</option>
+                  </optgroup>
+                  <optgroup label="North East Indian Styles">
+                    <option value="northeast_tribal">North East Tribal (Assam / Meghalaya / Sikkim)</option>
+                  </optgroup>
                 </select>
               </div>
 

@@ -270,6 +270,9 @@ export default function Preview() {
     traditional_haveli: `${import.meta.env.BASE_URL}images/home-traditional.png`,
     compact_urban: `${import.meta.env.BASE_URL}images/home-urban.png`,
     luxury_villa: `${import.meta.env.BASE_URL}images/house-luxury-villa.jpg`,
+    kerala_traditional: `${import.meta.env.BASE_URL}images/home-kerala.jpg`,
+    south_dravidian: `${import.meta.env.BASE_URL}images/home-south-indian.jpg`,
+    northeast_tribal: `${import.meta.env.BASE_URL}images/home-northeast.jpg`,
   };
 
   const [viewMode, setViewMode] = useState<'render' | '3d' | '2d'>('render');

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { motion } from "framer-motion";
-import { ShoppingCart, Search, Heart, Star, ArrowRight, Eye } from "lucide-react";
+import { ShoppingCart, Search, Heart, Star, ArrowRight, Eye, ChevronRight, ChevronDown, Layers2, Sofa, Factory, Palette, Wrench, FileText, Info, Headphones, User } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 import { useCart } from "@/contexts/CartContext";
 
@@ -39,11 +39,41 @@ const PARTNER_BRANDS = [
   { name: "WoodCrafts", logo: "🪵" },
 ];
 
+const MENU_SERVICES = [
+  {
+    icon: <Layers2 className="w-5 h-5 text-primary" />,
+    name: "Marble/Tiles",
+    subcategories: ["Floor Tiles", "Wall Tiles", "Marble Slabs", "Mosaic & Designer Tiles", "Anti-Skid Tiles"],
+  },
+  {
+    icon: <Sofa className="w-5 h-5 text-amber-600" />,
+    name: "Furniture",
+    subcategories: ["Sofa & Couch", "Dining Table", "Chairs", "Beds & Mattresses", "Wardrobes & Cabinets", "Study Tables"],
+  },
+  {
+    icon: <Factory className="w-5 h-5 text-slate-600" />,
+    name: "Manufacturer",
+    subcategories: ["Modular Kitchen", "Aluminium Doors & Windows", "Steel Fabrication", "Precast Panels"],
+  },
+  {
+    icon: <Palette className="w-5 h-5 text-pink-500" />,
+    name: "Home Decoration",
+    subcategories: ["Wall Art & Paintings", "Decorative Lights", "Curtains & Blinds", "Rugs & Carpets", "Vases & Showpieces"],
+  },
+  {
+    icon: <Wrench className="w-5 h-5 text-green-600" />,
+    name: "Home Services",
+    subcategories: ["Electrician", "Plumber", "Carpenter", "Painter", "Interior Designer", "Vastu Consultant"],
+  },
+];
+
 export default function Marketplace() {
   const [, setLocation] = useLocation();
   const { addItem } = useCart();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
+  const [menuTab, setMenuTab] = useState<'services' | 'blogs' | 'about' | 'support' | 'account'>('services');
+  const [expandedService, setExpandedService] = useState<number | null>(null);
 
   const categories = ["all", "Furniture", "Tiles", "Lighting", "Décor"];
 
@@ -227,6 +257,180 @@ export default function Marketplace() {
             ) : (
               <div className="text-center py-12">
                 <p className="text-muted-foreground text-lg">No products found. Try adjusting your search.</p>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Menu Section */}
+        <section className="px-6 py-16 border-b border-border bg-gray-50/50">
+          <div className="max-w-3xl mx-auto">
+            {/* Header */}
+            <div className="flex items-center gap-3 mb-6">
+              <Link href="/marketplace" className="flex items-center gap-1.5 text-sm text-primary font-medium hover:underline">
+                <ArrowRight className="w-4 h-4 rotate-180" /> Back to Marketplace
+              </Link>
+            </div>
+            <h2 className="text-3xl font-bold mb-6">Menu</h2>
+
+            {/* Tabs */}
+            <div className="flex gap-1 border-b border-border mb-6 overflow-x-auto">
+              {[
+                { id: 'services', label: 'Services', icon: <Wrench className="w-4 h-4" /> },
+                { id: 'blogs', label: 'Blogs', icon: <FileText className="w-4 h-4" /> },
+                { id: 'about', label: 'About Us', icon: <Info className="w-4 h-4" /> },
+                { id: 'support', label: 'Support', icon: <Headphones className="w-4 h-4" /> },
+                { id: 'account', label: 'My Account', icon: <User className="w-4 h-4" /> },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setMenuTab(tab.id as typeof menuTab)}
+                  className={`flex items-center gap-1.5 px-4 py-3 text-sm font-semibold border-b-2 transition-all whitespace-nowrap ${
+                    menuTab === tab.id
+                      ? 'border-primary text-primary'
+                      : 'border-transparent text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {tab.icon}{tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Services Tab */}
+            {menuTab === 'services' && (
+              <div>
+                <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-4">Our Services</p>
+                <div className="space-y-2">
+                  {MENU_SERVICES.map((service, i) => (
+                    <div key={i} className="bg-white rounded-2xl border border-border overflow-hidden shadow-sm">
+                      <button
+                        onClick={() => setExpandedService(expandedService === i ? null : i)}
+                        className="w-full flex items-center justify-between px-5 py-4 hover:bg-gray-50 transition-colors"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center">
+                            {service.icon}
+                          </div>
+                          <span className="font-semibold text-foreground">{service.name}</span>
+                        </div>
+                        {expandedService === i
+                          ? <ChevronDown className="w-5 h-5 text-muted-foreground transition-transform" />
+                          : <ChevronRight className="w-5 h-5 text-muted-foreground" />
+                        }
+                      </button>
+                      {expandedService === i && (
+                        <div className="border-t border-border px-5 pb-3">
+                          {service.subcategories.map((sub, j) => (
+                            <button
+                              key={j}
+                              className="w-full flex items-center justify-between py-3 text-sm text-muted-foreground hover:text-primary transition-colors border-b border-gray-50 last:border-0"
+                            >
+                              <span>{sub}</span>
+                              <ChevronRight className="w-4 h-4 opacity-50" />
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Blogs Tab */}
+            {menuTab === 'blogs' && (
+              <div className="space-y-4">
+                {[
+                  { title: "Top 10 Indian Home Design Trends 2026", date: "Mar 28, 2026", tag: "Design" },
+                  { title: "How Vastu Shastra Shapes Modern Indian Homes", date: "Mar 20, 2026", tag: "Vastu" },
+                  { title: "Marble vs Vitrified Tiles: A Cost Comparison", date: "Mar 15, 2026", tag: "Materials" },
+                  { title: "Building a Home in ₹40L? Here's How", date: "Mar 10, 2026", tag: "Budget" },
+                ].map((post, i) => (
+                  <div key={i} className="bg-white border border-border rounded-2xl p-5 flex items-start justify-between hover:shadow-md transition-shadow cursor-pointer">
+                    <div>
+                      <span className="text-xs font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full">{post.tag}</span>
+                      <h4 className="font-semibold text-foreground mt-2 mb-1">{post.title}</h4>
+                      <p className="text-xs text-muted-foreground">{post.date}</p>
+                    </div>
+                    <ChevronRight className="w-5 h-5 text-muted-foreground shrink-0 mt-1" />
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* About Us Tab */}
+            {menuTab === 'about' && (
+              <div className="bg-white border border-border rounded-2xl p-6 space-y-4">
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="w-12 h-12 rounded-2xl bg-primary flex items-center justify-center text-white font-black text-lg">A</div>
+                  <div>
+                    <h3 className="font-bold text-lg">ArchAI Marketplace</h3>
+                    <p className="text-sm text-muted-foreground">India's AI-powered home design platform</p>
+                  </div>
+                </div>
+                <p className="text-sm text-muted-foreground leading-relaxed">ArchAI connects Indian homeowners with the best materials, furniture, and home services — all powered by AI that understands Indian architecture, Vastu, and family living patterns.</p>
+                <div className="grid grid-cols-3 gap-4 pt-2">
+                  {[{ val: "2M+", label: "Blueprints Analyzed" }, { val: "50K+", label: "Happy Families" }, { val: "1200+", label: "Verified Vendors" }].map((stat, i) => (
+                    <div key={i} className="text-center p-3 bg-primary/5 rounded-xl">
+                      <p className="text-lg font-black text-primary">{stat.val}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">{stat.label}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Support Tab */}
+            {menuTab === 'support' && (
+              <div className="space-y-3">
+                {[
+                  { q: "How do I track my order?", a: "Go to My Account → Orders to see real-time tracking for all your purchases." },
+                  { q: "What is the return policy?", a: "We offer a 7-day hassle-free return on most products. Items must be unused and in original packaging." },
+                  { q: "How do I contact a vendor?", a: "Click any product → View Vendor → Send Message. Vendors respond within 24 hours." },
+                  { q: "Is installation included?", a: "Installation is available as an add-on for furniture and tiles. Select it at checkout." },
+                ].map((faq, i) => (
+                  <div key={i} className="bg-white border border-border rounded-2xl p-5">
+                    <h4 className="font-semibold text-foreground text-sm mb-1.5">{faq.q}</h4>
+                    <p className="text-sm text-muted-foreground leading-relaxed">{faq.a}</p>
+                  </div>
+                ))}
+                <div className="bg-primary/5 border border-primary/20 rounded-2xl p-5 flex items-center justify-between">
+                  <div>
+                    <p className="font-semibold text-foreground text-sm">Still need help?</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Call us: +91-1800-123-4567 · Mon–Fri 10AM–6PM</p>
+                  </div>
+                  <button className="px-4 py-2 bg-primary text-white rounded-xl text-sm font-semibold hover:bg-primary/90 transition-colors">
+                    Contact
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* My Account Tab */}
+            {menuTab === 'account' && (
+              <div className="space-y-3">
+                {[
+                  { icon: <User className="w-5 h-5 text-primary" />, label: "My Profile", desc: "Manage personal info & preferences" },
+                  { icon: <ShoppingCart className="w-5 h-5 text-amber-500" />, label: "My Orders", desc: "Track and manage your purchases" },
+                  { icon: <Heart className="w-5 h-5 text-red-500" />, label: "Saved Items", desc: "Your wishlist & favourite products" },
+                  { icon: <Star className="w-5 h-5 text-yellow-500" />, label: "My Reviews", desc: "Reviews you've written for products" },
+                  { icon: <Headphones className="w-5 h-5 text-green-500" />, label: "Help & Support", desc: "Get help with orders or account" },
+                ].map((item, i) => (
+                  <Link key={i} href="/login">
+                    <div className="bg-white border border-border rounded-2xl px-5 py-4 flex items-center justify-between hover:shadow-md transition-shadow cursor-pointer">
+                      <div className="flex items-center gap-4">
+                        <div className="w-10 h-10 rounded-xl bg-gray-100 flex items-center justify-center">
+                          {item.icon}
+                        </div>
+                        <div>
+                          <p className="font-semibold text-foreground text-sm">{item.label}</p>
+                          <p className="text-xs text-muted-foreground">{item.desc}</p>
+                        </div>
+                      </div>
+                      <ChevronRight className="w-5 h-5 text-muted-foreground" />
+                    </div>
+                  </Link>
+                ))}
               </div>
             )}
           </div>

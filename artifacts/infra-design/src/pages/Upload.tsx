@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, Suspense } from "react";
 import { useLocation, useSearch } from "wouter";
 import { useDropzone } from "react-dropzone";
 import { Upload as UploadIcon, Image as ImageIcon, X, AlertCircle, Camera, Loader2, Info, CheckCircle2 } from "lucide-react";
@@ -6,6 +6,7 @@ import { motion } from "framer-motion";
 import { Navbar } from "@/components/layout/Navbar";
 import { useUploadPlotMutation } from "@/hooks/use-infra-api";
 import type { UploadPlotBodyTier, UploadPlotBodyPlotStyle } from "@workspace/api-client-react";
+import { PlotWireframe } from "@/components/viewer/PlotWireframe";
 
 export default function Upload() {
   const [, setLocation] = useLocation();
@@ -96,8 +97,8 @@ export default function Upload() {
           <div 
             {...getRootProps()} 
             className={`
-              flex-1 min-h-[400px] border-2 border-dashed rounded-3xl flex flex-col items-center justify-center p-8 text-center transition-all duration-200 cursor-pointer overflow-hidden relative
-              ${isDragActive ? 'border-primary bg-primary/5' : 'border-border bg-card hover:bg-gray-50'}
+              flex-1 min-h-[420px] border-2 border-dashed rounded-3xl flex flex-col items-center justify-center text-center transition-all duration-200 cursor-pointer overflow-hidden relative
+              ${isDragActive ? 'border-primary bg-primary/5' : 'border-border bg-card hover:border-primary/50'}
               ${isDragReject ? 'border-destructive bg-destructive/5' : ''}
               ${preview ? 'p-0 border-none' : ''}
             `}
@@ -120,18 +121,56 @@ export default function Upload() {
                 </button>
               </div>
             ) : (
-              <div className="max-w-xs space-y-4">
-                <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mx-auto text-primary">
-                  <ImageIcon className="w-10 h-10" />
+              <div className="absolute inset-0 flex flex-col">
+                {/* AI Preview badge */}
+                <div className="absolute top-4 left-4 z-10 flex items-center gap-2 bg-white/90 backdrop-blur-sm border border-primary/20 rounded-full px-3 py-1.5 shadow-sm">
+                  <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
+                  <span className="text-xs font-semibold text-primary">AI Structural Preview</span>
+                  <span className="text-xs text-muted-foreground font-mono">{width}×{length} ft</span>
                 </div>
-                <div>
-                  <p className="text-lg font-semibold text-foreground">Drag & drop your plot image</p>
-                  <p className="text-sm text-muted-foreground mt-1">or click to browse from your computer</p>
+
+                {/* Legend */}
+                <div className="absolute top-4 right-4 z-10 flex flex-col gap-1.5 bg-white/90 backdrop-blur-sm border border-border rounded-xl px-3 py-2 shadow-sm">
+                  <span className="text-xs font-semibold text-foreground mb-0.5">Framework</span>
+                  <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span className="w-3 h-0.5 rounded bg-blue-500 inline-block" /> Sewage pipes
+                  </span>
+                  <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span className="w-3 h-0.5 rounded bg-yellow-400 inline-block" /> Electrical
+                  </span>
+                  <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span className="w-3 h-0.5 rounded bg-indigo-400 inline-block" /> Structure
+                  </span>
                 </div>
-                <div className="pt-4 flex items-center justify-center gap-4 text-xs text-muted-foreground">
-                  <span className="flex items-center gap-1"><CheckCircle2 className="w-4 h-4 text-green-500"/> JPG, PNG, WEBP</span>
-                  <span className="flex items-center gap-1"><CheckCircle2 className="w-4 h-4 text-green-500"/> Max 10MB</span>
+
+                {/* 3D Wireframe canvas */}
+                <div className="flex-1">
+                  <Suspense fallback={
+                    <div className="w-full h-full flex items-center justify-center">
+                      <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                    </div>
+                  }>
+                    <PlotWireframe width={parseFloat(width) || 30} length={parseFloat(length) || 40} />
+                  </Suspense>
                 </div>
+
+                {/* Drop overlay at bottom */}
+                <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-white/95 via-white/60 to-transparent pt-12 pb-5 px-6 pointer-events-none">
+                  <p className="text-sm font-semibold text-foreground flex items-center justify-center gap-2">
+                    <ImageIcon className="w-4 h-4 text-primary" /> Drag & drop your plot image to overlay
+                  </p>
+                  <div className="mt-2 flex items-center justify-center gap-4 text-xs text-muted-foreground">
+                    <span className="flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5 text-green-500"/> JPG, PNG, WEBP</span>
+                    <span className="flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5 text-green-500"/> Max 10MB</span>
+                    <span className="text-muted-foreground/60">or generate without image</span>
+                  </div>
+                </div>
+
+                {isDragActive && (
+                  <div className="absolute inset-0 bg-primary/10 border-2 border-primary rounded-3xl flex items-center justify-center z-20 backdrop-blur-sm">
+                    <p className="text-primary font-bold text-lg">Drop to upload your plot image</p>
+                  </div>
+                )}
               </div>
             )}
           </div>

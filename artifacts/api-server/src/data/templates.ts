@@ -820,3 +820,196 @@ export function findBestTemplate(
 
   return DESIGN_TEMPLATES[0];
 }
+
+// ── Soil / Geotechnical Data ──────────────────────────────────────────────────
+
+export interface SoilInfo {
+  label: string;
+  foundation: string;
+  depth: string;
+  bearing: string;
+  warnings: string[];
+  costImpact: string;
+  description: string;
+}
+
+export const SOIL_DATA: Record<string, SoilInfo> = {
+  clay: {
+    label: "Clay Soil",
+    foundation: "Raft Foundation or Pile Foundation",
+    depth: "4.5 – 6 ft below GL",
+    bearing: "5 – 10 T/m²",
+    warnings: [
+      "Seasonal shrink-swell movement can crack walls",
+      "Mandatory waterproofing membrane required",
+      "Anti-heave grade beams strongly recommended",
+    ],
+    costImpact: "+12–18% over standard construction cost",
+    description:
+      "Clay soil is common across the Deccan Plateau, Gangetic plains, and coastal regions. High plasticity causes movement with moisture changes — requires specialist foundation design.",
+  },
+  sandy: {
+    label: "Sandy Soil",
+    foundation: "Spread Footing with deeper embedment or Pile Foundation",
+    depth: "5 – 7 ft below GL",
+    bearing: "10 – 20 T/m²",
+    warnings: [
+      "Poor cohesion under loads — dense compaction layer required",
+      "Susceptible to liquefaction in seismic zones",
+      "Verify bearing with plate load test before starting",
+    ],
+    costImpact: "+8–12% over standard cost",
+    description:
+      "Sandy soils are common in coastal Maharashtra, Rajasthan desert fringes, and river banks. Good drainage but poor load bearing without ground improvement.",
+  },
+  rocky: {
+    label: "Rocky / Hard Rock",
+    foundation: "Shallow Spread Footing — ideal for construction",
+    depth: "2 – 3 ft below GL",
+    bearing: "80 – 200+ T/m²",
+    warnings: [
+      "Rock cutting increases excavation cost",
+      "Blasting may be required for deep utility trenches",
+    ],
+    costImpact: "−5% foundation cost (but +10% excavation blasting)",
+    description:
+      "Rocky substrata provide the highest bearing capacity. Common in parts of Karnataka, Jharkhand, and Himachal Pradesh. Best soil type for heavy construction.",
+  },
+  loamy: {
+    label: "Loamy Soil",
+    foundation: "Isolated Footing (Standard)",
+    depth: "3 – 4 ft below GL",
+    bearing: "15 – 25 T/m²",
+    warnings: ["Excellent for construction with proper drainage management"],
+    costImpact: "Standard cost — no additional measures needed",
+    description:
+      "Loamy soil is ideal — well-draining, stable, with high bearing capacity. Common in Punjab, Haryana, and Karnataka plateaus. Most cost-effective construction soil.",
+  },
+  black_cotton: {
+    label: "Black Cotton Soil (Regur)",
+    foundation: "Under-Reamed Pile Foundation — mandatory per IS 2911",
+    depth: "6 – 12 ft pile depth",
+    bearing: "4 – 8 T/m²",
+    warnings: [
+      "CRITICAL: Highly expansive — cracks in summer, swells in monsoon",
+      "Direct strip/pad footings strictly NOT recommended",
+      "Under-reamed piles mandatory — no exceptions",
+      "Grade beams must interconnect all pile caps",
+    ],
+    costImpact: "+20–30% over standard foundation cost",
+    description:
+      "Black cotton (vertisol) soil is widespread in Vidarbha, Marathwada, parts of Andhra, and Karnataka. Extremely challenging — has the highest volume change index of any Indian soil type.",
+  },
+  red_laterite: {
+    label: "Red / Laterite Soil",
+    foundation: "Isolated Footing with anti-corrosion treatment",
+    depth: "3.5 – 5 ft below GL",
+    bearing: "15 – 30 T/m²",
+    warnings: [
+      "High iron content aggressively corrodes reinforcement — use epoxy-coated or galvanized rebar",
+      "Good drainage but prone to erosion on slopes",
+    ],
+    costImpact: "+5% for corrosion protection measures",
+    description:
+      "Laterite soils are found across Kerala, Goa, coastal Karnataka, and parts of Odisha. Good bearing capacity but aggressive soil chemistry requires protective steel treatments.",
+  },
+  alluvial: {
+    label: "Alluvial / Delta Soil",
+    foundation: "Raft Foundation or Bored Pile Foundation",
+    depth: "5 – 8 ft (varies with water table depth)",
+    bearing: "8 – 18 T/m²",
+    warnings: [
+      "High water table — basement waterproofing critical",
+      "Differential settlement risk — geotechnical survey mandatory",
+      "Liquefaction risk in seismic zones near rivers",
+    ],
+    costImpact: "+15–20% for waterproofing and deep foundation",
+    description:
+      "Alluvial deposits in river deltas (Ganga, Krishna, Godavari, Kaveri) and flood plains. Variable bearing capacity across short distances — always do detailed soil testing.",
+  },
+  silty: {
+    label: "Silty Soil",
+    foundation: "Raft Foundation with ground improvement (lime/cement stabilization)",
+    depth: "4.5 – 6 ft below GL",
+    bearing: "6 – 12 T/m²",
+    warnings: [
+      "Susceptible to liquefaction under dynamic loads",
+      "Requires soil stabilization before construction",
+      "Ensure positive drainage slope away from building",
+    ],
+    costImpact: "+10–15% for ground improvement works",
+    description:
+      "Silty soils occur near river valleys and lake beds. Fine particle size leads to poor drainage and stability under loading without improvement.",
+  },
+  gravelly: {
+    label: "Gravelly Soil",
+    foundation: "Shallow Spread Footing — excellent bearing",
+    depth: "2.5 – 4 ft below GL",
+    bearing: "25 – 50 T/m²",
+    warnings: [
+      "Excavation may require rock-breaking equipment in dense zones",
+    ],
+    costImpact: "Standard cost — very favourable for construction",
+    description:
+      "Gravelly soils have excellent drainage and bearing capacity. Common in alluvial fans, hilly terrains of North India, and riverbeds. Second best after rocky soil.",
+  },
+  murrum: {
+    label: "Murrum (Decomposed Rock)",
+    foundation: "Isolated Footing — good bearing capacity",
+    depth: "3 – 5 ft below GL",
+    bearing: "20 – 40 T/m²",
+    warnings: [
+      "Verify consistent murrum depth before finalizing footing level",
+      "Can become unstable if water seeps into weathered shear zones",
+    ],
+    costImpact: "Standard to +5% depending on depth uniformity",
+    description:
+      "Murrum is weathered granite/basalt — very common across the Deccan plateau (Maharashtra, Karnataka, Andhra Pradesh). Excellent for most residential constructions.",
+  },
+};
+
+// ── Dynamic template generator — scales any base template to exact plot dims ──
+
+const STYLE_DISPLAY_NAMES: Record<string, string> = {
+  modern: "Modern Villa",
+  modern_minimalist: "Modern Minimalist",
+  traditional_indian: "Traditional Indian",
+  traditional_haveli: "Traditional Haveli",
+  compact_urban: "Urban Compact",
+  luxury_villa: "Luxury Villa",
+  kerala_traditional: "Kerala Nalukettu",
+  south_dravidian: "South Dravidian",
+  northeast_tribal: "Northeast Tribal",
+};
+
+export function generateDynamicTemplate(
+  plotWidth: number,
+  plotLength: number,
+  style: string,
+): DesignTemplate {
+  const base = findBestTemplate(plotWidth, plotLength, style);
+  const sx = plotWidth / base.plotWidth;
+  const sz = plotLength / base.plotLength;
+  const area = plotWidth * plotLength;
+
+  let plotSize = "small";
+  if (area > 3600) plotSize = "very-large";
+  else if (area > 1800) plotSize = "large";
+  else if (area > 900) plotSize = "medium";
+
+  return {
+    ...base,
+    id: `dynamic-${style}-${plotWidth}x${plotLength}`,
+    name: `${STYLE_DISPLAY_NAMES[style] ?? "Custom Home"} ${plotWidth}×${plotLength}`,
+    plotWidth,
+    plotLength,
+    plotSize,
+    rooms: base.rooms.map((r) => ({
+      ...r,
+      x: Math.round(r.x * sx * 10) / 10,
+      y: Math.round(r.y * sz * 10) / 10,
+      width: Math.round(r.width * sx * 10) / 10,
+      length: Math.round(r.length * sz * 10) / 10,
+    })),
+  };
+}

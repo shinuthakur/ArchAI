@@ -5,7 +5,7 @@ import {
   Download, Share2, Layers, Home, Zap, Droplets, ArrowLeft, Lock,
   FileText, IndianRupee, Info, Loader2, Brain, Sparkles, CheckCircle2,
   LayoutGrid, Lightbulb, ChevronRight, Star, Wind, Sun, TrendingUp,
-  Shield, HardHat, Leaf
+  Shield, HardHat, Leaf, MapPin, TriangleAlert, FlaskConical, ThermometerSun
 } from "lucide-react";
 import { useDesignDetails } from "@/hooks/use-infra-api";
 import { ThreeScene } from "@/components/viewer/ThreeScene";
@@ -21,6 +21,26 @@ type AnalysisData = {
   proTips: string[];
   vastuNotes: string;
   materialRec: string;
+  foundationNote?: string;
+};
+
+type SoilData = {
+  type: string;
+  label: string;
+  foundation: string;
+  depth: string;
+  bearing: string;
+  warnings: string[];
+  costImpact: string;
+  description: string;
+};
+
+type GeoData = {
+  region: string;
+  state: string;
+  climate: string;
+  latitude?: number;
+  longitude?: number;
 };
 
 function ScoreMeter({ value, label, icon, color }: { value: number; label: string; icon: React.ReactNode; color: string }) {
@@ -48,13 +68,9 @@ function ScoreMeter({ value, label, icon, color }: { value: number; label: strin
       <div className="relative w-20 h-20">
         <svg className="w-20 h-20 -rotate-90" viewBox="0 0 64 64">
           <circle cx="32" cy="32" r="28" fill="none" stroke="#f1f5f9" strokeWidth="6" />
-          <circle
-            cx="32" cy="32" r="28" fill="none"
-            stroke={color} strokeWidth="6"
-            strokeDasharray={circumference}
-            strokeDashoffset={offset}
-            strokeLinecap="round"
-            style={{ transition: "stroke-dashoffset 0.03s" }}
+          <circle cx="32" cy="32" r="28" fill="none" stroke={color} strokeWidth="6"
+            strokeDasharray={circumference} strokeDashoffset={offset}
+            strokeLinecap="round" style={{ transition: "stroke-dashoffset 0.03s" }}
           />
         </svg>
         <div className="absolute inset-0 flex items-center justify-center">
@@ -62,14 +78,23 @@ function ScoreMeter({ value, label, icon, color }: { value: number; label: strin
         </div>
       </div>
       <div className="flex items-center gap-1 text-xs text-gray-600 font-medium">
-        {icon}
-        <span>{label}</span>
+        {icon}<span>{label}</span>
       </div>
     </div>
   );
 }
 
-function AIArchitectReport({ uploadId, template }: { uploadId: string; template: { plotWidth: number; plotLength: number; style: string; name: string } }) {
+function AIArchitectReport({
+  uploadId,
+  template,
+  soilData,
+  geoData,
+}: {
+  uploadId: string;
+  template: { plotWidth: number; plotLength: number; style: string; name: string };
+  soilData: SoilData | null;
+  geoData: GeoData | null;
+}) {
   const [analysis, setAnalysis] = useState<AnalysisData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -105,10 +130,15 @@ function AIArchitectReport({ uploadId, template }: { uploadId: string; template:
         </div>
         <div>
           <h3 className="font-bold text-gray-800 text-lg">ArchAI is analyzing your plot</h3>
-          <p className="text-gray-500 text-sm mt-1">Referencing millions of Indian home blueprints to craft your personalized report…</p>
+          <p className="text-gray-500 text-sm mt-1">Cross-referencing soil data, climate zone, and millions of Indian home blueprints…</p>
         </div>
         <div className="w-full max-w-xs space-y-3 mt-2">
-          {["Measuring space efficiency…", "Checking Vastu compliance…", "Generating layout alternatives…"].map((t, i) => (
+          {[
+            "Measuring space efficiency…",
+            "Checking Vastu compliance…",
+            "Analyzing soil & foundation type…",
+            "Generating layout alternatives…",
+          ].map((t, i) => (
             <div key={i} className="flex items-center gap-3 text-sm text-left">
               <Loader2 className="w-4 h-4 animate-spin text-primary shrink-0" />
               <span className="text-gray-600">{t}</span>
@@ -137,13 +167,36 @@ function AIArchitectReport({ uploadId, template }: { uploadId: string; template:
         </div>
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-primary">ArchAI Report</p>
-          <p className="text-[10px] text-gray-400">For {template.plotWidth}×{template.plotLength} ft · {template.style.replace(/_/g, " ")}</p>
+          <p className="text-[10px] text-gray-400">
+            {template.plotWidth}×{template.plotLength} ft · {template.style.replace(/_/g, " ")}
+          </p>
         </div>
         <div className="ml-auto flex items-center gap-1.5 bg-green-50 text-green-700 text-[10px] font-semibold px-2.5 py-1 rounded-full border border-green-200">
           <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
           AI Generated
         </div>
       </div>
+
+      {/* Geo + Soil badges */}
+      {(geoData || soilData) && (
+        <div className="px-5 pt-3 flex flex-wrap gap-2">
+          {geoData?.region && (
+            <span className="flex items-center gap-1 px-2.5 py-1 bg-blue-50 text-blue-700 border border-blue-100 rounded-full text-[11px] font-semibold">
+              <MapPin className="w-3 h-3" /> {geoData.region}{geoData.state ? ` · ${geoData.state}` : ""}
+            </span>
+          )}
+          {geoData?.climate && (
+            <span className="flex items-center gap-1 px-2.5 py-1 bg-amber-50 text-amber-700 border border-amber-100 rounded-full text-[11px] font-semibold">
+              <ThermometerSun className="w-3 h-3" /> {geoData.climate}
+            </span>
+          )}
+          {soilData && (
+            <span className="flex items-center gap-1 px-2.5 py-1 bg-stone-100 text-stone-700 border border-stone-200 rounded-full text-[11px] font-semibold">
+              <FlaskConical className="w-3 h-3" /> {soilData.label}
+            </span>
+          )}
+        </div>
+      )}
 
       <div className="px-5 py-4 space-y-5">
 
@@ -174,6 +227,17 @@ function AIArchitectReport({ uploadId, template }: { uploadId: string; template:
           </div>
         </div>
 
+        {/* Foundation Note */}
+        {analysis.foundationNote && (
+          <div className="bg-orange-50 border border-orange-200 rounded-2xl p-4">
+            <div className="flex items-center gap-2 mb-2">
+              <HardHat className="w-4 h-4 text-orange-600" />
+              <span className="text-xs font-bold text-orange-700 uppercase tracking-wider">Foundation Directive</span>
+            </div>
+            <p className="text-sm text-orange-900/80 leading-relaxed">{analysis.foundationNote}</p>
+          </div>
+        )}
+
         {/* Alternative Layouts */}
         <div>
           <div className="flex items-center gap-2 mb-3">
@@ -182,10 +246,8 @@ function AIArchitectReport({ uploadId, template }: { uploadId: string; template:
           </div>
           <div className="flex gap-2 mb-3">
             {analysis.alternatives.map((_, i) => (
-              <button
-                key={i}
-                onClick={() => setActiveAlt(i)}
-                className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all ${activeAlt === i ? 'bg-primary text-white shadow-md shadow-primary/20' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'}`}
+              <button key={i} onClick={() => setActiveAlt(i)}
+                className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all ${activeAlt === i ? "bg-primary text-white shadow-md shadow-primary/20" : "bg-gray-100 text-gray-500 hover:bg-gray-200"}`}
               >
                 Layout {i + 1}
               </button>
@@ -233,7 +295,6 @@ function AIArchitectReport({ uploadId, template }: { uploadId: string; template:
             </div>
             <p className="text-sm text-green-900/80 leading-relaxed">{analysis.vastuNotes}</p>
           </div>
-
           <div className="bg-blue-50 border border-blue-100 rounded-2xl p-4">
             <div className="flex items-center gap-2 mb-2">
               <HardHat className="w-4 h-4 text-blue-600" />
@@ -247,7 +308,7 @@ function AIArchitectReport({ uploadId, template }: { uploadId: string; template:
         <div className="bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl p-5 text-white text-center">
           <Sparkles className="w-6 h-6 text-amber-400 mx-auto mb-2" />
           <h4 className="font-bold text-base mb-1">Ask ArchAI Anything</h4>
-          <p className="text-white/60 text-xs mb-3">Get deeper insights, Vastu consultations, and cost breakdowns from your AI architect</p>
+          <p className="text-white/60 text-xs mb-3">Deeper insights, Vastu consultations, soil-specific advice, and cost breakdowns from your AI architect</p>
           <Link href="/chat" className="inline-flex items-center gap-2 px-4 py-2 bg-primary rounded-xl text-sm font-semibold hover:bg-primary/90 transition-colors">
             <Brain className="w-4 h-4" /> Open AI Chat
           </Link>
@@ -264,19 +325,19 @@ export default function Preview() {
   const { data, isLoading, isError } = useDesignDetails(uploadId);
 
   const STYLE_IMAGES: Record<string, string> = {
-    modern: `${import.meta.env.BASE_URL}images/home-modern.png`,
-    modern_minimalist: `${import.meta.env.BASE_URL}images/house-modern-30x50.jpg`,
+    modern:             `${import.meta.env.BASE_URL}images/home-modern.png`,
+    modern_minimalist:  `${import.meta.env.BASE_URL}images/house-modern-30x50.jpg`,
     traditional_indian: `${import.meta.env.BASE_URL}images/home-traditional.png`,
     traditional_haveli: `${import.meta.env.BASE_URL}images/home-traditional.png`,
-    compact_urban: `${import.meta.env.BASE_URL}images/home-urban.png`,
-    luxury_villa: `${import.meta.env.BASE_URL}images/house-luxury-villa.jpg`,
+    compact_urban:      `${import.meta.env.BASE_URL}images/home-urban.png`,
+    luxury_villa:       `${import.meta.env.BASE_URL}images/house-luxury-villa.jpg`,
     kerala_traditional: `${import.meta.env.BASE_URL}images/home-kerala.jpg`,
-    south_dravidian: `${import.meta.env.BASE_URL}images/home-south-indian.jpg`,
-    northeast_tribal: `${import.meta.env.BASE_URL}images/home-northeast.jpg`,
+    south_dravidian:    `${import.meta.env.BASE_URL}images/home-south-indian.jpg`,
+    northeast_tribal:   `${import.meta.env.BASE_URL}images/home-northeast.jpg`,
   };
 
-  const [viewMode, setViewMode] = useState<'render' | '3d' | '2d'>('render');
-  const [activeTab, setActiveTab] = useState<'rooms' | 'infra' | 'cost'>('rooms');
+  const [viewMode, setViewMode] = useState<"render" | "3d" | "2d">("render");
+  const [activeTab, setActiveTab] = useState<"rooms" | "infra" | "cost">("rooms");
 
   if (isLoading) {
     return (
@@ -304,7 +365,9 @@ export default function Preview() {
   }
 
   const { template, recommendations, costEstimate, tier } = data;
-  const isFree = tier === 'free';
+  const soilData  = (data as any).soilData  as SoilData  | null;
+  const geoData   = (data as any).geoData   as GeoData   | null;
+  const isFree = tier === "free";
 
   return (
     <div className="h-screen flex flex-col overflow-hidden bg-background">
@@ -317,28 +380,23 @@ export default function Preview() {
           </Link>
           <div>
             <h1 className="font-bold text-foreground leading-tight">{template.name}</h1>
-            <p className="text-xs text-muted-foreground capitalize">{template.style.replace(/_/g, ' ')} • {template.plotWidth}x{template.plotLength} ft</p>
+            <p className="text-xs text-muted-foreground capitalize flex items-center gap-2">
+              {template.style.replace(/_/g, " ")} · {template.plotWidth}×{template.plotLength} ft
+              {geoData?.region && <span className="text-blue-500">· {geoData.region}</span>}
+              {geoData?.climate && <span className="text-amber-500">· {geoData.climate}</span>}
+            </p>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
           <div className="bg-gray-100 p-1 rounded-lg flex items-center text-sm font-medium mr-2">
-            <button
-              onClick={() => setViewMode('render')}
-              className={`px-3 py-1.5 rounded-md transition-all ${viewMode === 'render' ? 'bg-white shadow-sm text-primary' : 'text-muted-foreground hover:text-foreground'}`}
-            >
+            <button onClick={() => setViewMode("render")} className={`px-3 py-1.5 rounded-md transition-all ${viewMode === "render" ? "bg-white shadow-sm text-primary" : "text-muted-foreground hover:text-foreground"}`}>
               AI Render
             </button>
-            <button
-              onClick={() => setViewMode('3d')}
-              className={`px-3 py-1.5 rounded-md transition-all ${viewMode === '3d' ? 'bg-white shadow-sm text-primary' : 'text-muted-foreground hover:text-foreground'}`}
-            >
+            <button onClick={() => setViewMode("3d")} className={`px-3 py-1.5 rounded-md transition-all ${viewMode === "3d" ? "bg-white shadow-sm text-primary" : "text-muted-foreground hover:text-foreground"}`}>
               3D Blueprint
             </button>
-            <button
-              onClick={() => setViewMode('2d')}
-              className={`px-3 py-1.5 rounded-md transition-all ${viewMode === '2d' ? 'bg-white shadow-sm text-primary' : 'text-muted-foreground hover:text-foreground'}`}
-            >
+            <button onClick={() => setViewMode("2d")} className={`px-3 py-1.5 rounded-md transition-all ${viewMode === "2d" ? "bg-white shadow-sm text-primary" : "text-muted-foreground hover:text-foreground"}`}>
               2D Plan
             </button>
           </div>
@@ -346,11 +404,7 @@ export default function Preview() {
           <button className="hidden sm:flex items-center gap-2 px-4 py-2 bg-secondary text-secondary-foreground rounded-lg font-medium hover:bg-secondary/80 transition-colors">
             <Share2 className="w-4 h-4" /> Share
           </button>
-
-          <button
-            disabled={isFree}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all ${isFree ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-primary text-white hover:bg-primary/90 shadow-md shadow-primary/20'}`}
-          >
+          <button disabled={isFree} className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all ${isFree ? "bg-gray-200 text-gray-400 cursor-not-allowed" : "bg-primary text-white hover:bg-primary/90 shadow-md shadow-primary/20"}`}>
             {isFree ? <Lock className="w-4 h-4" /> : <Download className="w-4 h-4" />}
             Export CAD
           </button>
@@ -362,44 +416,53 @@ export default function Preview() {
         {/* Left Sidebar */}
         <aside className="w-80 bg-card border-r border-border shrink-0 flex flex-col z-10 h-full overflow-hidden">
 
-          {/* Tabs */}
           <div className="flex border-b border-border">
-            <button
-              onClick={() => setActiveTab('rooms')}
-              className={`flex-1 py-4 text-sm font-medium border-b-2 transition-colors ${activeTab === 'rooms' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
-            >
+            <button onClick={() => setActiveTab("rooms")} className={`flex-1 py-4 text-sm font-medium border-b-2 transition-colors ${activeTab === "rooms" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
               Floor Plan
             </button>
-            <button
-              onClick={() => setActiveTab('infra')}
-              className={`flex-1 py-4 text-sm font-medium border-b-2 transition-colors ${activeTab === 'infra' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
-            >
+            <button onClick={() => setActiveTab("infra")} className={`flex-1 py-4 text-sm font-medium border-b-2 transition-colors ${activeTab === "infra" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
               Infrastructure
             </button>
-            <button
-              onClick={() => setActiveTab('cost')}
-              className={`flex-1 py-4 text-sm font-medium border-b-2 transition-colors ${activeTab === 'cost' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
-            >
+            <button onClick={() => setActiveTab("cost")} className={`flex-1 py-4 text-sm font-medium border-b-2 transition-colors ${activeTab === "cost" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
               Estimation
             </button>
           </div>
 
-          {/* Tab Content */}
           <div className="flex-1 overflow-y-auto p-4 custom-scrollbar">
 
-            {activeTab === 'rooms' && (
+            {activeTab === "rooms" && (
               <div className="space-y-4">
-                <p className="text-sm text-muted-foreground mb-4">{template.description}</p>
+                {/* Geo + Soil quick info strip */}
+                {(geoData || soilData) && (
+                  <div className="flex flex-wrap gap-1.5 pb-3 border-b border-gray-100">
+                    {geoData?.region && (
+                      <span className="flex items-center gap-1 px-2 py-0.5 bg-blue-50 text-blue-700 rounded-full text-[10px] font-semibold">
+                        <MapPin className="w-2.5 h-2.5" /> {geoData.region}
+                      </span>
+                    )}
+                    {geoData?.climate && (
+                      <span className="flex items-center gap-1 px-2 py-0.5 bg-amber-50 text-amber-700 rounded-full text-[10px] font-semibold">
+                        ☀ {geoData.climate}
+                      </span>
+                    )}
+                    {soilData && (
+                      <span className="flex items-center gap-1 px-2 py-0.5 bg-stone-100 text-stone-700 rounded-full text-[10px] font-semibold">
+                        🪨 {soilData.label}
+                      </span>
+                    )}
+                  </div>
+                )}
+                <p className="text-sm text-muted-foreground">{template.description}</p>
                 <h3 className="font-semibold flex items-center gap-2 text-foreground"><Home className="w-4 h-4 text-primary" /> Rooms Directory</h3>
                 <div className="space-y-2 mt-2">
                   {template.rooms.map((r, i) => (
                     <div key={i} className="flex justify-between items-center p-3 bg-gray-50 rounded-xl border border-gray-100 hover:border-gray-200 transition-colors">
                       <div className="flex items-center gap-3">
-                        <div className="w-3 h-3 rounded-full" style={{ backgroundColor: r.color || '#ccc' }}></div>
+                        <div className="w-3 h-3 rounded-full" style={{ backgroundColor: r.color || "#ccc" }}></div>
                         <span className="font-medium text-sm text-foreground">{r.name}</span>
                       </div>
                       <span className="text-xs font-mono text-muted-foreground bg-white px-2 py-1 rounded-md border border-gray-100">
-                        {r.width}x{r.length} ft
+                        {r.width}×{r.length} ft
                       </span>
                     </div>
                   ))}
@@ -407,8 +470,94 @@ export default function Preview() {
               </div>
             )}
 
-            {activeTab === 'infra' && (
+            {activeTab === "infra" && (
               <div className="space-y-6">
+
+                {/* Soil & Foundation Card */}
+                {soilData && (
+                  <div>
+                    <h3 className="font-semibold flex items-center gap-2 text-foreground mb-3">
+                      <FlaskConical className="w-4 h-4 text-stone-600" /> Soil & Foundation
+                    </h3>
+                    <div className={`rounded-2xl border p-4 space-y-3 ${soilData.type === "black_cotton" ? "bg-red-50 border-red-200" : "bg-stone-50 border-stone-200"}`}>
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-sm text-stone-800">{soilData.label}</span>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${soilData.type === "black_cotton" ? "bg-red-200 text-red-800" : "bg-stone-200 text-stone-700"}`}>
+                          {soilData.type === "rocky" ? "✓ Excellent" : soilData.type === "loamy" ? "✓ Good" : soilData.type === "black_cotton" ? "⚠ Critical" : "Needs attention"}
+                        </span>
+                      </div>
+                      <p className="text-xs text-stone-700 leading-relaxed">{soilData.description}</p>
+
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <div className="bg-white rounded-xl p-2.5 border border-stone-200">
+                          <p className="text-stone-500 font-medium mb-0.5">Bearing Capacity</p>
+                          <p className="font-bold text-stone-800">{soilData.bearing}</p>
+                        </div>
+                        <div className="bg-white rounded-xl p-2.5 border border-stone-200">
+                          <p className="text-stone-500 font-medium mb-0.5">Foundation Depth</p>
+                          <p className="font-bold text-stone-800">{soilData.depth}</p>
+                        </div>
+                      </div>
+
+                      <div className="bg-white rounded-xl p-3 border border-stone-200">
+                        <p className="text-xs text-stone-500 font-medium mb-1 flex items-center gap-1">
+                          <HardHat className="w-3 h-3" /> Recommended Foundation
+                        </p>
+                        <p className="text-sm font-bold text-stone-800">{soilData.foundation}</p>
+                      </div>
+
+                      {soilData.warnings.length > 0 && (
+                        <div className="space-y-1.5">
+                          {soilData.warnings.map((w, i) => (
+                            <div key={i} className={`flex items-start gap-2 text-xs ${soilData.type === "black_cotton" ? "text-red-800" : "text-amber-800"}`}>
+                              <TriangleAlert className="w-3 h-3 shrink-0 mt-0.5" />
+                              <span className="leading-snug">{w}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="bg-white rounded-xl p-2.5 border border-stone-200 flex items-center justify-between text-xs">
+                        <span className="text-stone-500 font-medium">Cost Impact</span>
+                        <span className={`font-bold ${soilData.costImpact.startsWith("+") ? "text-orange-600" : soilData.costImpact.startsWith("-") ? "text-green-600" : "text-stone-700"}`}>
+                          {soilData.costImpact}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Climate Context */}
+                {geoData && (
+                  <div>
+                    <h3 className="font-semibold flex items-center gap-2 text-foreground mb-3">
+                      <ThermometerSun className="w-4 h-4 text-amber-500" /> Climate & Region
+                    </h3>
+                    <div className="bg-amber-50/60 border border-amber-100 rounded-2xl p-4 space-y-2">
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Region</span>
+                        <span className="font-semibold text-foreground">{geoData.region}</span>
+                      </div>
+                      {geoData.state && (
+                        <div className="flex justify-between text-sm">
+                          <span className="text-muted-foreground">State</span>
+                          <span className="font-semibold text-foreground">{geoData.state}</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Climate Zone</span>
+                        <span className="font-semibold text-amber-700">{geoData.climate}</span>
+                      </div>
+                      {geoData.latitude && (
+                        <div className="flex justify-between text-sm">
+                          <span className="text-muted-foreground">GPS</span>
+                          <span className="font-mono text-xs text-muted-foreground">{geoData.latitude.toFixed(3)}°N, {geoData.longitude?.toFixed(3)}°E</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 <div>
                   <h3 className="font-semibold flex items-center gap-2 text-foreground mb-3"><Zap className="w-4 h-4 text-amber-500" /> Electrical Plan</h3>
                   <div className="space-y-2">
@@ -436,15 +585,13 @@ export default function Preview() {
                 <div>
                   <h3 className="font-semibold flex items-center gap-2 text-foreground mb-3"><Layers className="w-4 h-4 text-purple-500" /> Structural Notes</h3>
                   <ul className="list-disc list-inside space-y-1 ml-4 text-sm text-muted-foreground">
-                    {recommendations.structural.map((st, i) => (
-                      <li key={i}>{st}</li>
-                    ))}
+                    {recommendations.structural.map((st, i) => <li key={i}>{st}</li>)}
                   </ul>
                 </div>
               </div>
             )}
 
-            {activeTab === 'cost' && (
+            {activeTab === "cost" && (
               <div className="space-y-4">
                 {isFree ? (
                   <div className="p-6 text-center border-2 border-dashed border-gray-200 rounded-2xl bg-gray-50 flex flex-col items-center">
@@ -463,8 +610,10 @@ export default function Preview() {
                       <IndianRupee className="absolute -bottom-4 -right-4 w-24 h-24 text-white/5" />
                       <p className="text-white/70 text-sm font-medium mb-1">Total Estimated Cost</p>
                       <h2 className="text-3xl font-bold tracking-tight">{formatCurrency(costEstimate.total)}</h2>
+                      {soilData && (
+                        <p className="text-white/50 text-xs mt-2">Foundation cost impact: {soilData.costImpact}</p>
+                      )}
                     </div>
-
                     <div className="mt-6 space-y-4">
                       <h3 className="font-semibold text-foreground border-b pb-2">Category Breakdown</h3>
                       <div className="flex justify-between items-center text-sm">
@@ -480,7 +629,6 @@ export default function Preview() {
                         <span className="font-medium text-foreground">{formatCurrency(costEstimate.plumbing)}</span>
                       </div>
                     </div>
-
                     <div className="mt-6 pt-4 border-t border-border">
                       <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">Material Units</h3>
                       <div className="space-y-2">
@@ -502,7 +650,6 @@ export default function Preview() {
         {/* Main View Area */}
         <main className="flex-1 relative bg-[#e5e7eb] overflow-hidden">
 
-          {/* Watermark for free tier */}
           {isFree && (
             <div className="absolute inset-0 z-10 pointer-events-none flex flex-col items-center justify-center opacity-10 overflow-hidden">
               {Array.from({ length: 15 }).map((_, i) => (
@@ -515,33 +662,37 @@ export default function Preview() {
             </div>
           )}
 
-          {/* AI Render View — Full split-panel experience */}
-          {viewMode === 'render' && (
+          {viewMode === "render" && (
             <div className="absolute inset-0 z-10 flex overflow-hidden">
-
-              {/* Left: Inspiration Image Panel */}
               <div className="relative flex-1 min-w-0">
                 <img
-                  src={STYLE_IMAGES[template.style] ?? STYLE_IMAGES['modern']}
+                  src={STYLE_IMAGES[template.style] ?? STYLE_IMAGES["modern"]}
                   alt={`${template.name} AI render`}
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/10" />
 
-                {/* Top badge */}
                 <div className="absolute top-5 left-5 bg-black/40 backdrop-blur-md text-white text-xs px-3 py-1.5 rounded-full flex items-center gap-2 border border-white/10">
                   <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
                   AI Render Complete
                 </div>
 
-                {/* Style badge */}
                 <div className="absolute top-5 right-5 flex flex-col gap-2">
                   <div className="bg-primary/90 backdrop-blur-md text-white text-[10px] font-bold px-3 py-1.5 rounded-full uppercase tracking-widest">
-                    {template.style.replace(/_/g, ' ')}
+                    {template.style.replace(/_/g, " ")}
                   </div>
+                  {geoData?.region && (
+                    <div className="bg-black/40 backdrop-blur-md text-white text-[10px] font-semibold px-3 py-1.5 rounded-full border border-white/10 flex items-center gap-1">
+                      <MapPin className="w-2.5 h-2.5" /> {geoData.region}
+                    </div>
+                  )}
+                  {soilData && (
+                    <div className="bg-black/40 backdrop-blur-md text-white text-[10px] font-semibold px-3 py-1.5 rounded-full border border-white/10">
+                      🪨 {soilData.label}
+                    </div>
+                  )}
                 </div>
 
-                {/* Bottom info */}
                 <div className="absolute bottom-0 left-0 right-0 p-6">
                   <p className="text-xs font-bold text-white/50 uppercase tracking-widest mb-1">AI Generated Design</p>
                   <h2 className="text-2xl font-bold text-white mb-1">{template.name}</h2>
@@ -553,16 +704,19 @@ export default function Preview() {
                     <span className="px-2.5 py-1 bg-white/10 backdrop-blur-sm text-white text-xs font-semibold rounded-full border border-white/20">
                       {template.rooms.length} Rooms
                     </span>
+                    {geoData?.climate && (
+                      <span className="px-2.5 py-1 bg-amber-500/70 backdrop-blur-sm text-white text-xs font-semibold rounded-full border border-amber-400/40">
+                        ☀ {geoData.climate}
+                      </span>
+                    )}
                     {!isFree && costEstimate && (
                       <span className="px-2.5 py-1 bg-primary/80 backdrop-blur-sm text-white text-xs font-semibold rounded-full border border-primary/40">
                         Est. ₹{(costEstimate.total / 100000).toFixed(1)}L
                       </span>
                     )}
                   </div>
-
-                  {/* View 3D CTA */}
                   <button
-                    onClick={() => setViewMode('3d')}
+                    onClick={() => setViewMode("3d")}
                     className="mt-4 flex items-center gap-2 px-4 py-2 bg-white/10 hover:bg-white/20 border border-white/20 backdrop-blur-sm text-white text-xs font-semibold rounded-xl transition-all"
                   >
                     <Layers className="w-3.5 h-3.5" />
@@ -572,37 +726,32 @@ export default function Preview() {
                 </div>
               </div>
 
-              {/* Right: AI Architect Report Panel */}
               <div className="w-[380px] shrink-0 border-l border-gray-200 bg-white shadow-2xl">
                 <AIArchitectReport
                   uploadId={uploadId}
-                  template={{
-                    plotWidth: template.plotWidth,
-                    plotLength: template.plotLength,
-                    style: template.style,
-                    name: template.name,
-                  }}
+                  template={{ plotWidth: template.plotWidth, plotLength: template.plotLength, style: template.style, name: template.name }}
+                  soilData={soilData}
+                  geoData={geoData}
                 />
               </div>
             </div>
           )}
 
-          {/* Instructions Overlay for 3D/2D modes */}
-          {viewMode !== 'render' && (
+          {viewMode !== "render" && (
             <div className="absolute bottom-6 right-6 z-20 bg-black/60 backdrop-blur-md text-white text-xs px-4 py-2 rounded-full flex items-center gap-3">
               <Info className="w-4 h-4 text-white/70" />
-              <span>{viewMode === '3d' ? 'Left click to rotate • Scroll to zoom • Right click to pan' : 'Scroll to zoom • Right click to pan'}</span>
+              <span>{viewMode === "3d" ? "Left click to rotate • Scroll to zoom • Right click to pan" : "Scroll to zoom • Right click to pan"}</span>
             </div>
           )}
 
-          {viewMode !== 'render' && (
+          {viewMode !== "render" && (
             <Suspense fallback={
               <div className="absolute inset-0 flex items-center justify-center z-30 bg-background/50 backdrop-blur-sm">
                 <Loader2 className="w-8 h-8 animate-spin text-primary" />
               </div>
             }>
               <Canvas shadows camera={{ position: [0, 60, 60], fov: 45 }}>
-                <ThreeScene template={template} recommendations={recommendations} viewMode={viewMode as '3d' | '2d'} />
+                <ThreeScene template={template} recommendations={recommendations} viewMode={viewMode as "3d" | "2d"} />
               </Canvas>
             </Suspense>
           )}

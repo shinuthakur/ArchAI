@@ -1,22 +1,56 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { 
-  uploadPlot, 
-  getDesign, 
+  getDesign,
   getTemplates,
   type UploadPlotBody,
   type GetTemplatesParams
 } from "@workspace/api-client-react";
 
-// Wrap the generated hooks to ensure consistent configuration and error handling
-// and export them for easy access across the app
+// Extended body type that includes geotechnical and geo fields
+export type ExtendedUploadBody = UploadPlotBody & {
+  soilType?: string;
+  geoRegion?: string;
+  geoState?: string;
+  climate?: string;
+  latitude?: number;
+  longitude?: number;
+};
 
 export function useUploadPlotMutation() {
   const queryClient = useQueryClient();
-  
+
   return useMutation({
-    mutationFn: (data: UploadPlotBody) => uploadPlot(data),
+    mutationFn: async (data: ExtendedUploadBody) => {
+      // Build FormData manually so extra geotechnical fields are included
+      const formData = new FormData();
+      formData.append("image", data.image);
+      if (data.plotWidth !== undefined) formData.append("plotWidth", String(data.plotWidth));
+      if (data.plotLength !== undefined) formData.append("plotLength", String(data.plotLength));
+      if (data.plotStyle !== undefined) formData.append("plotStyle", data.plotStyle);
+      if (data.tier !== undefined) formData.append("tier", data.tier);
+      if (data.soilType) formData.append("soilType", data.soilType);
+      if (data.geoRegion) formData.append("geoRegion", data.geoRegion);
+      if (data.geoState) formData.append("geoState", data.geoState);
+      if (data.climate) formData.append("climate", data.climate);
+      if (data.latitude !== undefined) formData.append("latitude", String(data.latitude));
+      if (data.longitude !== undefined) formData.append("longitude", String(data.longitude));
+
+      const BASE = (import.meta as any).env?.BASE_URL?.replace(/\/$/, "") ?? "";
+      const response = await fetch(`${BASE}/api/plots/upload`, {
+        method: "POST",
+        body: formData,
+      });
+      if (!response.ok) throw new Error("Upload failed");
+      return response.json() as Promise<{
+        uploadId: string;
+        message: string;
+        plotWidth: number;
+        plotLength: number;
+        plotStyle: string;
+        tier: string;
+      }>;
+    },
     onSuccess: (data) => {
-      // Pre-fetch or invalidate if necessary, though getDesign runs on the next page
       queryClient.invalidateQueries({ queryKey: [`/api/plots/${data.uploadId}/design`] });
     },
   });

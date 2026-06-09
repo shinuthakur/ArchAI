@@ -1,15 +1,17 @@
-import { useState, Suspense, useEffect, useRef } from "react";
+import { useState, Suspense, useEffect, useRef, useCallback } from "react";
 import { useParams, Link } from "wouter";
 import { Canvas } from "@react-three/fiber";
 import {
   Download, Share2, Layers, Home, Zap, Droplets, ArrowLeft, Lock,
   FileText, IndianRupee, Info, Loader2, Brain, Sparkles, CheckCircle2,
-  LayoutGrid, Lightbulb, ChevronRight, Star, Wind, Sun, TrendingUp,
-  Shield, HardHat, Leaf, MapPin, TriangleAlert, FlaskConical, ThermometerSun
+  LayoutGrid, Lightbulb, ChevronRight, Wind, Sun, TrendingUp,
+  Shield, HardHat, MapPin, TriangleAlert, FlaskConical, ThermometerSun,
+  FileDown
 } from "lucide-react";
 import { useDesignDetails } from "@/hooks/use-infra-api";
 import { ThreeScene } from "@/components/viewer/ThreeScene";
 import { formatCurrency } from "@/lib/utils";
+import { generateCADReport } from "@/lib/generateCAD";
 
 type AnalysisData = {
   spaceScore: number;
@@ -89,11 +91,13 @@ function AIArchitectReport({
   template,
   soilData,
   geoData,
+  onAnalysisReady,
 }: {
   uploadId: string;
   template: { plotWidth: number; plotLength: number; style: string; name: string };
   soilData: SoilData | null;
   geoData: GeoData | null;
+  onAnalysisReady?: (a: AnalysisData) => void;
 }) {
   const [analysis, setAnalysis] = useState<AnalysisData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -109,8 +113,10 @@ function AIArchitectReport({
     fetch(`${BASE}/api/plots/${uploadId}/analyze`, { method: "POST" })
       .then((r) => r.json())
       .then((d) => {
-        if (d.analysis) setAnalysis(d.analysis);
-        else setError(true);
+        if (d.analysis) {
+          setAnalysis(d.analysis);
+          onAnalysisReady?.(d.analysis);
+        } else setError(true);
       })
       .catch(() => setError(true))
       .finally(() => setLoading(false));
@@ -338,6 +344,24 @@ export default function Preview() {
 
   const [viewMode, setViewMode] = useState<"render" | "3d" | "2d">("render");
   const [activeTab, setActiveTab] = useState<"rooms" | "infra" | "cost">("rooms");
+  const [analysisData, setAnalysisData] = useState<AnalysisData | null>(null);
+  const [cadExporting, setCadExporting] = useState(false);
+
+  const handleExportCAD = useCallback(() => {
+    if (!data) return;
+    setCadExporting(true);
+    try {
+      generateCADReport({
+        template: data.template as any,
+        soilData: (data as any).soilData ?? null,
+        geoData: (data as any).geoData ?? null,
+        recommendations: data.recommendations as any,
+        analysisData: analysisData ?? null,
+      });
+    } finally {
+      setTimeout(() => setCadExporting(false), 800);
+    }
+  }, [data, analysisData]);
 
   if (isLoading) {
     return (
@@ -404,9 +428,15 @@ export default function Preview() {
           <button className="hidden sm:flex items-center gap-2 px-4 py-2 bg-secondary text-secondary-foreground rounded-lg font-medium hover:bg-secondary/80 transition-colors">
             <Share2 className="w-4 h-4" /> Share
           </button>
-          <button disabled={isFree} className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all ${isFree ? "bg-gray-200 text-gray-400 cursor-not-allowed" : "bg-primary text-white hover:bg-primary/90 shadow-md shadow-primary/20"}`}>
-            {isFree ? <Lock className="w-4 h-4" /> : <Download className="w-4 h-4" />}
-            Export CAD
+          <button
+            onClick={handleExportCAD}
+            disabled={cadExporting}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all bg-primary text-white hover:bg-primary/90 shadow-md shadow-primary/20 disabled:opacity-70 disabled:cursor-wait"
+          >
+            {cadExporting
+              ? <Loader2 className="w-4 h-4 animate-spin" />
+              : <FileDown className="w-4 h-4" />}
+            {cadExporting ? "Generating…" : "Export CAD"}
           </button>
         </div>
       </header>
@@ -732,6 +762,7 @@ export default function Preview() {
                   template={{ plotWidth: template.plotWidth, plotLength: template.plotLength, style: template.style, name: template.name }}
                   soilData={soilData}
                   geoData={geoData}
+                  onAnalysisReady={setAnalysisData}
                 />
               </div>
             </div>

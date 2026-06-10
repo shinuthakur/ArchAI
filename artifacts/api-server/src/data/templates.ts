@@ -779,10 +779,181 @@ const NORTHEAST_TRIBAL_TEMPLATES: DesignTemplate[] = [
   },
 ];
 
+// ─── RAJASTHANI HAVELI ────────────────────────────────────────────────────────
+const RAJASTHANI_HAVELI_TEMPLATES: DesignTemplate[] = [
+  {
+    id: "rajasthani-haveli-25x45",
+    name: "Rajasthani Haveli 25×45",
+    style: "rajasthani_haveli",
+    plotSize: "medium",
+    plotWidth: 25,
+    plotLength: 45,
+    description: "Classic Rajasthani Haveli with arched Darwaza (gate), open Chowk (central courtyard) surrounded by ornate jharokha-windowed rooms, Baithak sitting hall, Zenana inner chamber, and Pooja Mandir in the north-east corner. Lime-plaster walls with hand-carved stone jaali.",
+    rooms: [
+      { name: "Darwaza (Entrance Gate)", x: 8, y: 0,  width: 9,  length: 4,  height: 12, color: "#B7950B" },
+      { name: "Deodhi (Gate Lobby)",     x: 6, y: 4,  width: 13, length: 5,  height: 10, color: "#D4AC0D" },
+      { name: "Baithak (Outer Sitting)", x: 0, y: 4,  width: 6,  length: 10, height: 10, color: "#C0392B" },
+      { name: "Rasoi (Kitchen)",         x: 19,y: 4,  width: 6,  length: 10, height: 10, color: "#E67E22" },
+      { name: "Chowk (Courtyard)",       x: 5, y: 9,  width: 15, length: 14, height: 0,  color: "#A9DFBF" },
+      { name: "Kotha (West Gallery)",    x: 0, y: 9,  width: 5,  length: 14, height: 10, color: "#E8DAEF" },
+      { name: "Kotha (East Gallery)",    x: 20,y: 9,  width: 5,  length: 14, height: 10, color: "#E8DAEF" },
+      { name: "Zenana (Inner Chamber)",  x: 0, y: 23, width: 14, length: 10, height: 10, color: "#D7BDE2" },
+      { name: "Baradari (Pavilion)",     x: 14,y: 23, width: 11, length: 10, height: 10, color: "#FDEBD0" },
+      { name: "Pooja Mandir",            x: 0, y: 33, width: 7,  length: 8,  height: 10, color: "#F1C40F" },
+      { name: "Shayan Kaksh (Bedroom1)", x: 7, y: 33, width: 10, length: 8,  height: 10, color: "#8E44AD" },
+      { name: "Bedroom 2",               x: 17,y: 33, width: 8,  length: 8,  height: 10, color: "#2980B9" },
+      { name: "Paana Ghar (Water Area)", x: 0, y: 41, width: 8,  length: 4,  height: 8,  color: "#5DADE2" },
+      { name: "Bathroom",                x: 17,y: 41, width: 8,  length: 4,  height: 9,  color: "#1ABC9C" },
+    ],
+  },
+];
+
+// ─── MARATHI WADA (JOINT FAMILY HOME) ────────────────────────────────────────
+const MARATHI_WADA_TEMPLATES: DesignTemplate[] = [
+  {
+    id: "marathi-wada-30x55",
+    name: "Marathi Wada 30×55",
+    style: "marathi_wada",
+    plotSize: "large",
+    plotWidth: 30,
+    plotLength: 55,
+    description: "Traditional Maharashtrian multi-generational Wada with front Oti (porch), central Angan (courtyard) for family gatherings, Devghar (puja room) in the north-east per Vastu, Swayampakghar (kitchen) with separate Jevankhar (dining), and side Osari covered verandahs. Built for joint families with 3+ bedrooms.",
+    rooms: [
+      { name: "Oti (Entrance Porch)",        x: 8,  y: 0,  width: 14, length: 5,  height: 10, color: "#D4AC0D" },
+      { name: "Devghar (Puja Room)",          x: 0,  y: 5,  width: 8,  length: 8,  height: 10, color: "#F1C40F" },
+      { name: "Baithak (Sitting Room)",       x: 8,  y: 5,  width: 16, length: 8,  height: 10, color: "#C0392B" },
+      { name: "Swayampakghar (Kitchen)",      x: 24, y: 5,  width: 6,  length: 8,  height: 10, color: "#E67E22" },
+      { name: "Osari West (Verandah)",        x: 0,  y: 13, width: 6,  length: 18, height: 9,  color: "#F5CBA7" },
+      { name: "Angan (Central Courtyard)",   x: 6,  y: 13, width: 18, length: 18, height: 0,  color: "#A9DFBF" },
+      { name: "Osari East (Verandah)",        x: 24, y: 13, width: 6,  length: 18, height: 9,  color: "#F5CBA7" },
+      { name: "Jevankhar (Dining Room)",      x: 0,  y: 31, width: 14, length: 10, height: 10, color: "#E8A838" },
+      { name: "Dhalai Kholi (Store)",         x: 14, y: 31, width: 8,  length: 10, height: 9,  color: "#95A5A6" },
+      { name: "Bathroom / Toilet Block",      x: 22, y: 31, width: 8,  length: 10, height: 9,  color: "#1ABC9C" },
+      { name: "Bedroom 1 (Master)",           x: 0,  y: 41, width: 14, length: 12, height: 10, color: "#8E44AD" },
+      { name: "Bedroom 2",                    x: 14, y: 41, width: 9,  length: 12, height: 10, color: "#2980B9" },
+      { name: "Bedroom 3",                    x: 23, y: 41, width: 7,  length: 12, height: 10, color: "#27AE60" },
+      { name: "Wash Area / Utility",          x: 0,  y: 53, width: 30, length: 2,  height: 8,  color: "#BDC3C7" },
+    ],
+  },
+];
+
+// ─── GOAN COLONIAL (PORTUGUESE-INFLUENCED) ───────────────────────────────────
+const GOAN_COLONIAL_TEMPLATES: DesignTemplate[] = [
+  {
+    id: "goan-colonial-28x50",
+    name: "Goan Colonial 28×50",
+    style: "goan_colonial",
+    plotSize: "large",
+    plotWidth: 28,
+    plotLength: 50,
+    description: "Classic Goan Portuguese-influenced home featuring a colonnaded Balcao (front porch) for evening sitting, grand Sala (living hall) with high ceilings, symmetrical facade with large casement windows, a Kapel (oratory chapel), Cozinha (kitchen) at the rear, and a Jardim (walled garden). Lime-washed ochre walls with terracotta tiling.",
+    rooms: [
+      { name: "Balcao (Front Porch)",      x: 4,  y: 0,  width: 20, length: 6,  height: 10, color: "#D4AC0D" },
+      { name: "Sala (Grand Living Hall)",  x: 0,  y: 6,  width: 28, length: 12, height: 12, color: "#C0392B" },
+      { name: "Kapel (Chapel/Oratory)",    x: 0,  y: 18, width: 8,  length: 10, height: 10, color: "#F1C40F" },
+      { name: "Corredor (Passage Hall)",   x: 8,  y: 18, width: 12, length: 10, height: 10, color: "#FDEBD0" },
+      { name: "Quarto 1 (Master Bedrm)",   x: 20, y: 18, width: 8,  length: 10, height: 10, color: "#8E44AD" },
+      { name: "Varanda (Side Terrace)",    x: 0,  y: 28, width: 8,  length: 10, height: 6,  color: "#A9DFBF" },
+      { name: "Cozinha (Kitchen)",         x: 8,  y: 28, width: 12, length: 10, height: 10, color: "#E67E22" },
+      { name: "Despensa (Larder/Store)",   x: 20, y: 28, width: 8,  length: 10, height: 9,  color: "#95A5A6" },
+      { name: "Quarto 2 (Bedroom 2)",      x: 0,  y: 38, width: 14, length: 8,  height: 10, color: "#2980B9" },
+      { name: "Quarto 3 (Bedroom 3)",      x: 14, y: 38, width: 14, length: 8,  height: 10, color: "#27AE60" },
+      { name: "Casa de Banho (Bathroom)",  x: 0,  y: 46, width: 10, length: 4,  height: 9,  color: "#1ABC9C" },
+      { name: "Jardim (Walled Garden)",    x: 10, y: 46, width: 18, length: 4,  height: 0,  color: "#52BE80" },
+    ],
+  },
+];
+
+// ─── BENGALI TRADITIONAL (THAKUR BARI / DALAN STYLE) ─────────────────────────
+const BENGALI_TRADITIONAL_TEMPLATES: DesignTemplate[] = [
+  {
+    id: "bengali-traditional-28x50",
+    name: "Bengali Dalan Bari 28×50",
+    style: "bengali_traditional",
+    plotSize: "large",
+    plotWidth: 28,
+    plotLength: 50,
+    description: "Traditional West Bengali Dalan Bari (pillared house) layout with a classical Dalan (columned entrance hall), Thakur Ghor (deity room) in the north-east per Vastu, open Uthon (central courtyard), formal Baitak Khana (drawing room), Ranna Ghor (traditional kitchen), and Antormahal (inner private chambers). Terracotta ornamentation and lime-plaster finish.",
+    rooms: [
+      { name: "Dalan (Pillared Entrance)",  x: 4,  y: 0,  width: 20, length: 6,  height: 11, color: "#B7950B" },
+      { name: "Thakur Ghor (Deity Room)",   x: 0,  y: 6,  width: 8,  length: 10, height: 11, color: "#F1C40F" },
+      { name: "Baitak Khana (Sitting Rm)",  x: 8,  y: 6,  width: 20, length: 10, height: 11, color: "#C0392B" },
+      { name: "Antormahal (Inner Hall)",    x: 0,  y: 16, width: 8,  length: 12, height: 10, color: "#D7BDE2" },
+      { name: "Uthon (Open Courtyard)",     x: 8,  y: 16, width: 14, length: 12, height: 0,  color: "#A9DFBF" },
+      { name: "Ranna Ghor (Kitchen)",       x: 22, y: 16, width: 6,  length: 12, height: 10, color: "#E67E22" },
+      { name: "Khabar Ghor (Dining)",       x: 0,  y: 28, width: 12, length: 10, height: 10, color: "#E8A838" },
+      { name: "Bathroom (Snan Ghor)",       x: 12, y: 28, width: 8,  length: 10, height: 9,  color: "#1ABC9C" },
+      { name: "Shajan Ghor (Bedroom 1)",    x: 20, y: 28, width: 8,  length: 10, height: 10, color: "#8E44AD" },
+      { name: "Bedroom 2",                  x: 0,  y: 38, width: 14, length: 12, height: 10, color: "#2980B9" },
+      { name: "Bedroom 3",                  x: 14, y: 38, width: 14, length: 12, height: 10, color: "#27AE60" },
+    ],
+  },
+];
+
+// ─── HIMACHALI WOOD (KATH-KUNI MOUNTAIN ARCHITECTURE) ────────────────────────
+const HIMACHALI_WOOD_TEMPLATES: DesignTemplate[] = [
+  {
+    id: "himachali-wood-22x40",
+    name: "Himachali Kath-Kuni 22×40",
+    style: "himachali_wood",
+    plotSize: "medium",
+    plotWidth: 22,
+    plotLength: 40,
+    description: "Traditional Himachali mountain home built with the Kath-Kuni (interlocking timber and stone) technique. Features a Deorhri (entrance lobby), Kothi (grain/fodder store) on the ground level, large Baithak (family room), separate kitchen with Chullah hearth, Pooja room in north-east, and a wooden Baithak Balcony (upper gallery) facing the valley. Sloped CGI/slate roof for heavy snow loads.",
+    rooms: [
+      { name: "Deorhri (Entrance Lobby)",   x: 6,  y: 0,  width: 10, length: 5,  height: 10, color: "#7F8C8D" },
+      { name: "Kothi (Store / Fodder)",      x: 0,  y: 5,  width: 8,  length: 10, height: 9,  color: "#95A5A6" },
+      { name: "Baithak (Living Room)",       x: 8,  y: 5,  width: 14, length: 10, height: 10, color: "#E74C3C" },
+      { name: "Rasoi (Kitchen + Chullah)",   x: 0,  y: 15, width: 9,  length: 10, height: 10, color: "#E67E22" },
+      { name: "Pooja Kaksh (Prayer Room)",   x: 13, y: 15, width: 9,  length: 10, height: 10, color: "#F1C40F" },
+      { name: "Bathroom / Wet Area",         x: 9,  y: 15, width: 4,  length: 10, height: 9,  color: "#1ABC9C" },
+      { name: "Bedroom 1 (Master)",          x: 0,  y: 25, width: 12, length: 10, height: 10, color: "#8E44AD" },
+      { name: "Bedroom 2",                   x: 12, y: 25, width: 10, length: 10, height: 10, color: "#2980B9" },
+      { name: "Lakri Kothi (Wood Store)",    x: 0,  y: 35, width: 9,  length: 5,  height: 8,  color: "#6D4C41" },
+      { name: "Baithak Balcony (Terrace)",   x: 9,  y: 35, width: 13, length: 5,  height: 4,  color: "#A9DFBF" },
+    ],
+  },
+];
+
+// ─── CHETTINAD GRAND MANSION ──────────────────────────────────────────────────
+const CHETTINAD_MANSION_TEMPLATES: DesignTemplate[] = [
+  {
+    id: "chettinad-mansion-45x75",
+    name: "Chettinad Grand Mansion 45×75",
+    style: "chettinad_mansion",
+    plotSize: "large",
+    plotWidth: 45,
+    plotLength: 75,
+    description: "Grand Chettinad Nagarathar mansion (Aathangudi tile floors, Burmese teak pillars, Belgian glass windows) with a raised Thinnai (street verandah), double-height Oor Thinnai (outer hall), two open Mutrams (inner courtyards), a Pillayar Koil (deity shrine), Seiyal Illam (traditional kitchen) with wood-fired Agni-kundham, grand Sappadu Illam (dining hall) for 30+ guests, and 4 Arais (bedrooms). Lime-plaster walls with hand-painted Kolam motifs.",
+    rooms: [
+      { name: "Thinnai (Street Verandah)",    x: 5,  y: 0,  width: 35, length: 7,  height: 11, color: "#B7950B" },
+      { name: "Oor Thinnai (Outer Hall)",     x: 0,  y: 7,  width: 45, length: 10, height: 13, color: "#D4AC0D" },
+      { name: "Pillayar Koil (Shrine Room)",  x: 0,  y: 17, width: 9,  length: 14, height: 11, color: "#F1C40F" },
+      { name: "First Mutram (Courtyard 1)",   x: 9,  y: 17, width: 27, length: 14, height: 0,  color: "#A9DFBF" },
+      { name: "Karaikku (Office/Store)",      x: 36, y: 17, width: 9,  length: 14, height: 10, color: "#95A5A6" },
+      { name: "Nadumuttam (Central Hall)",    x: 0,  y: 31, width: 45, length: 12, height: 12, color: "#C0392B" },
+      { name: "Seiyal Illam (Kitchen)",       x: 0,  y: 43, width: 18, length: 12, height: 10, color: "#D35400" },
+      { name: "Sappadu Illam (Dining Hall)",  x: 18, y: 43, width: 27, length: 12, height: 11, color: "#E67E22" },
+      { name: "Second Mutram (Courtyard 2)", x: 11, y: 55, width: 23, length: 10, height: 0,  color: "#A9DFBF" },
+      { name: "Bedroom 1 / Master Arai",      x: 0,  y: 55, width: 11, length: 12, height: 10, color: "#8E44AD" },
+      { name: "Bedroom 2 (Arai)",             x: 34, y: 55, width: 11, length: 12, height: 10, color: "#2980B9" },
+      { name: "Bedroom 3 (Arai)",             x: 0,  y: 67, width: 15, length: 8,  height: 10, color: "#27AE60" },
+      { name: "Thottil Illam (Baby Room)",    x: 15, y: 67, width: 15, length: 8,  height: 10, color: "#F9EBEA" },
+      { name: "Bedroom 4 (Arai)",             x: 30, y: 67, width: 15, length: 8,  height: 10, color: "#F39C12" },
+    ],
+  },
+];
+
 (DESIGN_TEMPLATES as DesignTemplate[]).push(
   ...KERALA_TRADITIONAL_TEMPLATES,
   ...SOUTH_DRAVIDIAN_TEMPLATES,
   ...NORTHEAST_TRIBAL_TEMPLATES,
+  ...RAJASTHANI_HAVELI_TEMPLATES,
+  ...MARATHI_WADA_TEMPLATES,
+  ...GOAN_COLONIAL_TEMPLATES,
+  ...BENGALI_TRADITIONAL_TEMPLATES,
+  ...HIMACHALI_WOOD_TEMPLATES,
+  ...CHETTINAD_MANSION_TEMPLATES,
 );
 
 export function findBestTemplate(
@@ -805,6 +976,12 @@ export function findBestTemplate(
     kerala_traditional: "kerala_traditional",
     south_dravidian: "south_dravidian",
     northeast_tribal: "northeast_tribal",
+    rajasthani_haveli: "rajasthani_haveli",
+    marathi_wada: "marathi_wada",
+    goan_colonial: "goan_colonial",
+    bengali_traditional: "bengali_traditional",
+    himachali_wood: "himachali_wood",
+    chettinad_mansion: "chettinad_mansion",
   };
 
   const normalizedStyle = styleMap[style] || "modern";
@@ -980,6 +1157,12 @@ const STYLE_DISPLAY_NAMES: Record<string, string> = {
   kerala_traditional: "Kerala Nalukettu",
   south_dravidian: "South Dravidian",
   northeast_tribal: "Northeast Tribal",
+  rajasthani_haveli: "Rajasthani Haveli",
+  marathi_wada: "Marathi Wada",
+  goan_colonial: "Goan Colonial",
+  bengali_traditional: "Bengali Dalan Bari",
+  himachali_wood: "Himachali Kath-Kuni",
+  chettinad_mansion: "Chettinad Mansion",
 };
 
 export function generateDynamicTemplate(

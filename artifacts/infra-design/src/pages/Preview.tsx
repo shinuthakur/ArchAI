@@ -1,4 +1,4 @@
-import { useState, Suspense, useEffect, useRef, useCallback } from "react";
+import { useState, Suspense, useEffect, useRef, useCallback, useMemo } from "react";
 import { useParams, Link } from "wouter";
 import { Canvas } from "@react-three/fiber";
 import {
@@ -12,6 +12,7 @@ import { useDesignDetails } from "@/hooks/use-infra-api";
 import { ThreeScene } from "@/components/viewer/ThreeScene";
 import { formatCurrency } from "@/lib/utils";
 import { generateCADReport } from "@/lib/generateCAD";
+import FloorPlanEditor, { type EditorRoom } from "@/components/editor/FloorPlanEditor";
 
 type AnalysisData = {
   spaceScore: number;
@@ -347,12 +348,34 @@ export default function Preview() {
   const [analysisData, setAnalysisData] = useState<AnalysisData | null>(null);
   const [cadExporting, setCadExporting] = useState(false);
 
+  // Editable rooms for the 2D floor plan editor
+  const [editableRooms, setEditableRooms] = useState<EditorRoom[]>([]);
+  const [baseRooms, setBaseRooms]         = useState<EditorRoom[]>([]);
+
+  // Initialise editable rooms once data is loaded (or template changes)
+  useEffect(() => {
+    if (!data?.template?.rooms) return;
+    const mapped: EditorRoom[] = data.template.rooms.map((r: any, i: number) => ({
+      ...r,
+      id: `room-${i}-${r.name.slice(0, 6)}`,
+      color: r.color ?? "#94a3b8",
+    }));
+    setEditableRooms(mapped);
+    setBaseRooms(mapped);
+  }, [data?.template?.rooms]);
+
+  // Build a merged template for the 3D view using editable rooms
+  const liveTemplate = useMemo(() => {
+    if (!data?.template) return null;
+    return { ...data.template, rooms: editableRooms.length ? editableRooms : data.template.rooms };
+  }, [data?.template, editableRooms]);
+
   const handleExportCAD = useCallback(() => {
     if (!data) return;
     setCadExporting(true);
     try {
       generateCADReport({
-        template: data.template as any,
+        template: (liveTemplate ?? data.template) as any,
         soilData: (data as any).soilData ?? null,
         geoData: (data as any).geoData ?? null,
         recommendations: data.recommendations as any,
@@ -361,7 +384,7 @@ export default function Preview() {
     } finally {
       setTimeout(() => setCadExporting(false), 800);
     }
-  }, [data, analysisData]);
+  }, [data, liveTemplate, analysisData]);
 
   if (isLoading) {
     return (
@@ -768,23 +791,42 @@ export default function Preview() {
             </div>
           )}
 
-          {viewMode !== "render" && (
+          {/* 3D view hint */}
+          {viewMode === "3d" && (
             <div className="absolute bottom-6 right-6 z-20 bg-black/60 backdrop-blur-md text-white text-xs px-4 py-2 rounded-full flex items-center gap-3">
               <Info className="w-4 h-4 text-white/70" />
-              <span>{viewMode === "3d" ? "Left click to rotate • Scroll to zoom • Right click to pan" : "Scroll to zoom • Right click to pan"}</span>
+              <span>Left click to rotate · Scroll to zoom · Right click to pan</span>
             </div>
           )}
 
-          {viewMode !== "render" && (
+          {/* 3D Canvas */}
+          {viewMode === "3d" && (
             <Suspense fallback={
               <div className="absolute inset-0 flex items-center justify-center z-30 bg-background/50 backdrop-blur-sm">
                 <Loader2 className="w-8 h-8 animate-spin text-primary" />
               </div>
             }>
-              <Canvas shadows camera={{ position: [0, 60, 60], fov: 45 }}>
-                <ThreeScene template={template} recommendations={recommendations} viewMode={viewMode as "3d" | "2d"} />
+              <Canvas shadows camera={{ position: [0, 120, 120], fov: 42 }}>
+                <ThreeScene
+                  template={liveTemplate ?? template}
+                  recommendations={recommendations}
+                  viewMode="3d"
+                />
               </Canvas>
             </Suspense>
+          )}
+
+          {/* Interactive 2D Floor Plan Editor */}
+          {viewMode === "2d" && (
+            <div className="absolute inset-0 z-10">
+              <FloorPlanEditor
+                rooms={baseRooms}
+                plotWidth={template.plotWidth}
+                plotLength={template.plotLength}
+                onChange={setEditableRooms}
+                onReset={() => setEditableRooms(baseRooms)}
+              />
+            </div>
           )}
 
         </main>

@@ -397,21 +397,29 @@ export default function Upload() {
                       <option value="modern">Modern Villa (Standard)</option>
                       <option value="modern_minimalist">Modern Minimalist — 1 &amp; 2 Story</option>
                     </optgroup>
-                    <optgroup label="Traditional Indian Styles">
+                    <optgroup label="Traditional North Indian">
                       <option value="traditional_indian">Traditional Indian (Vastu)</option>
-                      <option value="traditional_haveli">Traditional Haveli — 1 &amp; 2 Story</option>
+                      <option value="traditional_haveli">Traditional Haveli — Courtyard Style</option>
+                      <option value="rajasthani_haveli">Rajasthani Haveli (Chowk / Jharokha)</option>
+                      <option value="marathi_wada">Marathi Wada (Joint Family / Angan)</option>
                     </optgroup>
-                    <optgroup label="Urban Styles">
-                      <option value="compact_urban">Urban Compact</option>
+                    <optgroup label="East Indian Styles">
+                      <option value="bengali_traditional">Bengali Dalan Bari (Thakur Ghor / Uthon)</option>
                     </optgroup>
-                    <optgroup label="Luxury Styles">
-                      <option value="luxury_villa">Heritage Luxury Villa (Colonial)</option>
+                    <optgroup label="West Indian Styles">
+                      <option value="goan_colonial">Goan Colonial (Balcao / Portuguese)</option>
                     </optgroup>
                     <optgroup label="South Indian Styles">
                       <option value="kerala_traditional">Kerala Traditional (Nalukettu / Tharavad)</option>
-                      <option value="south_dravidian">South Indian Dravidian (Chettinad / Tamil)</option>
+                      <option value="south_dravidian">South Dravidian (Chettinad / Tamil)</option>
+                      <option value="chettinad_mansion">Chettinad Grand Mansion (Aathangudi Tiles)</option>
                     </optgroup>
-                    <optgroup label="North East Indian Styles">
+                    <optgroup label="Urban &amp; Luxury">
+                      <option value="compact_urban">Urban Compact</option>
+                      <option value="luxury_villa">Heritage Luxury Villa (Colonial)</option>
+                    </optgroup>
+                    <optgroup label="Hill &amp; North East India">
+                      <option value="himachali_wood">Himachali Kath-Kuni (Mountain Wood)</option>
                       <option value="northeast_tribal">North East Tribal (Assam / Meghalaya / Sikkim)</option>
                     </optgroup>
                   </select>

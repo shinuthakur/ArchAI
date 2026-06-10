@@ -422,6 +422,19 @@ export default function FloorPlanEditor({
                 <text x="11" y="4" textAnchor="start" fontSize={dimSize * 0.7} fill="#64748b" fontFamily="sans-serif">ft</text>
               </g>
 
+              {/* ── Per-room clip paths ──────────────────────────────────── */}
+              <defs>
+                {rooms.map(room => (
+                  <clipPath key={`cp-${room.id}`} id={`clip-${room.id}`}>
+                    <rect
+                      x={room.x + 0.9} y={room.y + 0.5}
+                      width={Math.max(0, room.width  - 1.8)}
+                      height={Math.max(0, room.length - 1.0)}
+                    />
+                  </clipPath>
+                ))}
+              </defs>
+
               {/* ── Rooms ────────────────────────────────────────────────── */}
               {rooms.map(room => {
                 const isSelected = room.id === selectedId;
@@ -429,23 +442,64 @@ export default function FloorPlanEditor({
                   k => (room.type ?? "").includes(k) || room.name.toLowerCase().includes(k)
                 );
                 const fillBase = lighten(room.color, isOpen ? 0.45 : 0.72);
-                const minDim = Math.min(room.width, room.length);
-                const showLabel  = room.width > 2.5 && room.length > 2.5;
-                const showDims   = room.width > 4 && room.length > 4;
-                const fontSize   = Math.max(1.6, Math.min(labelSize, room.width / (room.name.length * 0.48)));
-                const shortName  = room.name.length > 20 && room.width < 12
-                  ? room.name.split(/[\s(/]/)[0]
-                  : room.name;
+
+                // ── Font size: driven purely by room geometry ──────────
+                // innerW/H = usable space after margin (in feet)
+                const innerW = Math.max(1, room.width  - 2.0);
+                const innerH = Math.max(1, room.length - 1.5);
+                // cap: ~6.5 chars per foot of width, max 2.0 ft tall
+                const fsByH = innerH / 4.2;   // room height / 4 rows
+                const fsByW = innerW / 6.5;   // room width / chars-per-unit
+                const fs = Math.max(0.9, Math.min(2.0, fsByH, fsByW));
+                const dimFs = fs * 0.72;
+
+                // ── Name word-wrap into ≤2 lines ───────────────────────
+                // How many chars fit on one line at this font size?
+                const charsPerLine = Math.max(4, Math.floor(innerW / (fs * 0.55)));
+                const words = room.name.split(/\s+/);
+                const lines: string[] = [];
+                let cur = "";
+                for (const w of words) {
+                  const probe = cur ? `${cur} ${w}` : w;
+                  if (probe.length <= charsPerLine || !cur) {
+                    cur = probe;
+                  } else {
+                    lines.push(cur);
+                    cur = w;
+                    if (lines.length === 1) break; // max 2 lines
+                  }
+                }
+                if (cur) lines.push(cur);
+                // truncate last line if needed
+                if (lines[lines.length - 1].length > charsPerLine + 3) {
+                  lines[lines.length - 1] = lines[lines.length - 1].slice(0, charsPerLine) + "…";
+                }
+
+                const numLines = lines.length;
+                // Only show dims if room has enough vertical space
+                const showDims = room.width >= 6 && room.length >= 7 &&
+                  innerH >= (numLines + 1) * fs * 1.3;
+
+                // Vertical center for the text block
+                const textBlockH = numLines * fs * 1.35 + (showDims ? dimFs * 1.4 : 0);
+                const textStartY = room.y + room.length / 2 - textBlockH / 2 + fs * 0.7;
 
                 return (
-                  <g key={room.id} filter="url(#room-shadow)">
+                  <g key={room.id}>
+                    {/* Shadow rect (separate so clip doesn't cut it) */}
+                    <rect
+                      x={room.x + 0.15} y={room.y + 0.2}
+                      width={room.width} height={room.length}
+                      fill="rgba(0,0,0,0.06)" rx="0.3"
+                      style={{ pointerEvents: "none" }}
+                    />
                     {/* Fill */}
                     <rect
                       x={room.x} y={room.y}
                       width={room.width} height={room.length}
                       fill={fillBase}
                       stroke={isSelected ? "#6366f1" : room.color}
-                      strokeWidth={isSelected ? 0.45 : 0.25}
+                      strokeWidth={isSelected ? 0.4 : 0.22}
                       strokeDasharray={isOpen ? "1.2,0.5" : undefined}
                       rx="0.25"
                       style={{ cursor: "grab" }}
@@ -454,59 +508,62 @@ export default function FloorPlanEditor({
                     />
                     {/* Left accent bar */}
                     <rect
-                      x={room.x} y={room.y}
-                      width={Math.min(0.7, room.width * 0.1)}
-                      height={room.length}
+                      x={room.x} y={room.y + 0.4}
+                      width={Math.min(0.55, room.width * 0.08)}
+                      height={room.length - 0.8}
                       fill={room.color}
+                      rx="0.1"
                       style={{ pointerEvents: "none" }}
                     />
-                    {/* Selection dashed ring */}
+                    {/* Selection ring */}
                     {isSelected && (
                       <rect
-                        x={room.x - 0.35} y={room.y - 0.35}
-                        width={room.width + 0.7} height={room.length + 0.7}
-                        fill="none" stroke="#6366f1" strokeWidth="0.35"
-                        strokeDasharray="1.8,0.8"
+                        x={room.x - 0.3} y={room.y - 0.3}
+                        width={room.width + 0.6} height={room.length + 0.6}
+                        fill="none" stroke="#6366f1" strokeWidth="0.3"
+                        strokeDasharray="1.6,0.7"
                         style={{ pointerEvents: "none" }}
                       />
                     )}
-                    {/* Room name label */}
-                    {showLabel && (
-                      <text
-                        x={room.x + room.width / 2}
-                        y={room.y + room.length / 2 + (showDims ? -fontSize * 0.7 : 0)}
-                        textAnchor="middle"
-                        dominantBaseline="middle"
-                        fontSize={fontSize}
-                        fontWeight="700"
-                        fontFamily="sans-serif"
-                        fill="#1e293b"
-                        style={{ pointerEvents: "none", userSelect: "none" }}
-                      >
-                        {shortName}
-                      </text>
-                    )}
-                    {/* Dimension sub-label */}
-                    {showDims && (
-                      <text
-                        x={room.x + room.width / 2}
-                        y={room.y + room.length / 2 + fontSize * 0.8}
-                        textAnchor="middle"
-                        dominantBaseline="middle"
-                        fontSize={dimSize * 0.85}
-                        fontFamily="sans-serif"
-                        fill="#64748b"
-                        style={{ pointerEvents: "none", userSelect: "none" }}
-                      >
-                        {room.width}×{room.length} ft
-                      </text>
-                    )}
+
+                    {/* ── Clipped text group ─────────────────────────── */}
+                    <g clipPath={`url(#clip-${room.id})`} style={{ pointerEvents: "none", userSelect: "none" }}>
+                      {/* Name lines */}
+                      {lines.map((line, li) => (
+                        <text
+                          key={li}
+                          x={room.x + room.width / 2}
+                          y={textStartY + li * fs * 1.35}
+                          textAnchor="middle"
+                          fontSize={fs}
+                          fontWeight="700"
+                          fontFamily="system-ui, sans-serif"
+                          fill="#1e293b"
+                        >
+                          {line}
+                        </text>
+                      ))}
+                      {/* Dimensions (only for roomy enough rooms) */}
+                      {showDims && (
+                        <text
+                          x={room.x + room.width / 2}
+                          y={textStartY + numLines * fs * 1.35 + dimFs * 0.5}
+                          textAnchor="middle"
+                          fontSize={dimFs}
+                          fontFamily="system-ui, sans-serif"
+                          fill="#64748b"
+                        >
+                          {room.width}×{room.length} ft
+                        </text>
+                      )}
+                    </g>
+
                     {/* Resize handle */}
                     {isSelected && (
                       <rect
-                        x={room.x + room.width - 2.2} y={room.y + room.length - 2.2}
-                        width="2.8" height="2.8"
-                        fill="#6366f1" rx="0.5"
+                        x={room.x + room.width - 2.0} y={room.y + room.length - 2.0}
+                        width="2.5" height="2.5"
+                        fill="#6366f1" rx="0.4"
                         style={{ cursor: "se-resize" }}
                         onPointerDown={e => { e.stopPropagation(); onResizePointerDown(e, room); }}
                       />

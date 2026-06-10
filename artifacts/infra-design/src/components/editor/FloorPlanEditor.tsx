@@ -1,5 +1,5 @@
-import { useState, useRef, useCallback, useEffect, useMemo } from "react";
-import { Trash2, Plus, RotateCcw, X, Move, ZoomIn, ZoomOut } from "lucide-react";
+import { useState, useRef, useCallback, useEffect, useMemo, useLayoutEffect } from "react";
+import { Trash2, Plus, RotateCcw, X, Move, ZoomIn, ZoomOut, Maximize2 } from "lucide-react";
 
 export interface EditorRoom {
   id: string;
@@ -27,55 +27,50 @@ const AMENITY_GROUPS = [
   {
     label: "Outdoor Spaces",
     items: [
-      { type: "garden",      name: "Garden / Lawn",        color: "#4ade80", w: 12, l: 10, emoji: "🌿" },
-      { type: "pool",        name: "Swimming Pool",         color: "#38bdf8", w: 14, l: 8,  emoji: "🏊" },
-      { type: "parking",     name: "Car Parking",           color: "#94a3b8", w: 10, l: 8,  emoji: "🚗" },
-      { type: "garage",      name: "Garage",                color: "#78716c", w: 12, l: 8,  emoji: "🏠" },
-      { type: "terrace",     name: "Open Terrace",          color: "#fde68a", w: 12, l: 8,  emoji: "☀️" },
-      { type: "courtyard",   name: "Courtyard / Chowk",    color: "#fed7aa", w: 14, l: 12, emoji: "🏛️" },
-      { type: "balcony",     name: "Balcony",               color: "#d1fae5", w: 10, l: 4,  emoji: "🌅" },
+      { type: "garden",    name: "Garden / Lawn",      color: "#4ade80", w: 12, l: 10, emoji: "🌿" },
+      { type: "pool",      name: "Swimming Pool",       color: "#38bdf8", w: 14, l: 8,  emoji: "🏊" },
+      { type: "parking",   name: "Car Parking",         color: "#94a3b8", w: 10, l: 8,  emoji: "🚗" },
+      { type: "garage",    name: "Garage",              color: "#78716c", w: 12, l: 8,  emoji: "🏠" },
+      { type: "terrace",   name: "Open Terrace",        color: "#fde68a", w: 12, l: 8,  emoji: "☀️" },
+      { type: "courtyard", name: "Courtyard / Chowk",  color: "#fed7aa", w: 14, l: 12, emoji: "🏛️" },
+      { type: "balcony",   name: "Balcony",             color: "#d1fae5", w: 10, l: 4,  emoji: "🌅" },
     ],
   },
   {
     label: "Rooms & Indoor",
     items: [
-      { type: "puja",        name: "Puja / Prayer Room",   color: "#fbbf24", w: 8,  l: 6,  emoji: "🙏" },
-      { type: "study",       name: "Study / Library",       color: "#c4b5fd", w: 10, l: 8,  emoji: "📚" },
-      { type: "gym",         name: "Home Gym",              color: "#fb923c", w: 12, l: 10, emoji: "💪" },
-      { type: "servant",     name: "Servant Quarters",      color: "#9ca3af", w: 8,  l: 8,  emoji: "🏠" },
-      { type: "theater",     name: "Home Theater",          color: "#6d28d9", w: 14, l: 10, emoji: "🎬" },
-      { type: "guest",       name: "Guest Room",            color: "#bfdbfe", w: 10, l: 10, emoji: "🛏️" },
-      { type: "store",       name: "Store Room",            color: "#a8a29e", w: 8,  l: 6,  emoji: "📦" },
-      { type: "pooja_hall",  name: "Pooja Hall (Large)",   color: "#fef3c7", w: 12, l: 10, emoji: "🪔" },
-      { type: "basement",    name: "Basement Entry",        color: "#d6d3d1", w: 8,  l: 6,  emoji: "⬇️" },
+      { type: "puja",      name: "Puja / Prayer Room",  color: "#fbbf24", w: 8,  l: 6,  emoji: "🙏" },
+      { type: "study",     name: "Study / Library",     color: "#c4b5fd", w: 10, l: 8,  emoji: "📚" },
+      { type: "gym",       name: "Home Gym",            color: "#fb923c", w: 12, l: 10, emoji: "💪" },
+      { type: "servant",   name: "Servant Quarters",    color: "#9ca3af", w: 8,  l: 8,  emoji: "🏠" },
+      { type: "theater",   name: "Home Theater",        color: "#6d28d9", w: 14, l: 10, emoji: "🎬" },
+      { type: "guest",     name: "Guest Room",          color: "#bfdbfe", w: 10, l: 10, emoji: "🛏️" },
+      { type: "store",     name: "Store Room",          color: "#a8a29e", w: 8,  l: 6,  emoji: "📦" },
+      { type: "pooja_hall",name: "Pooja Hall (Large)",  color: "#fef3c7", w: 12, l: 10, emoji: "🪔" },
+      { type: "basement",  name: "Basement Entry",      color: "#d6d3d1", w: 8,  l: 6,  emoji: "⬇️" },
     ],
   },
   {
     label: "Utilities",
     items: [
-      { type: "generator",   name: "Generator Room",        color: "#e5e7eb", w: 6,  l: 5,  emoji: "⚡" },
-      { type: "water_tank",  name: "Sump / Water Tank",    color: "#bae6fd", w: 6,  l: 5,  emoji: "💧" },
-      { type: "septic",      name: "Septic Tank Area",      color: "#d1d5db", w: 6,  l: 5,  emoji: "♻️" },
-      { type: "cattle",      name: "Cattle Shed / Barn",   color: "#d97706", w: 14, l: 10, emoji: "🐄" },
-      { type: "solar",       name: "Solar Panel Area",      color: "#fde047", w: 10, l: 6,  emoji: "☀️" },
+      { type: "generator", name: "Generator Room",      color: "#e5e7eb", w: 6,  l: 5,  emoji: "⚡" },
+      { type: "water_tank",name: "Sump / Water Tank",   color: "#bae6fd", w: 6,  l: 5,  emoji: "💧" },
+      { type: "cattle",    name: "Cattle Shed / Barn",  color: "#d97706", w: 14, l: 10, emoji: "🐄" },
+      { type: "solar",     name: "Solar Panel Area",    color: "#fde047", w: 10, l: 6,  emoji: "☀️" },
     ],
   },
 ];
 
-// ── color helpers ─────────────────────────────────────────────────────────────
+// ── helpers ───────────────────────────────────────────────────────────────────
 
 function lighten(hex: string, amount = 0.75): string {
   const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
   if (!m) return "#f8fafc";
-  const r = Math.round(parseInt(m[1], 16) + (255 - parseInt(m[1], 16)) * amount);
-  const g = Math.round(parseInt(m[2], 16) + (255 - parseInt(m[2], 16)) * amount);
-  const b = Math.round(parseInt(m[3], 16) + (255 - parseInt(m[3], 16)) * amount);
-  return `rgb(${r},${g},${b})`;
+  const blend = (c: number) => Math.round(c + (255 - c) * amount);
+  return `rgb(${blend(parseInt(m[1],16))},${blend(parseInt(m[2],16))},${blend(parseInt(m[3],16))})`;
 }
 
-function uuid(): string {
-  return Math.random().toString(36).slice(2, 10);
-}
+function uuid(): string { return Math.random().toString(36).slice(2, 10); }
 
 // ── component ─────────────────────────────────────────────────────────────────
 
@@ -89,86 +84,116 @@ export default function FloorPlanEditor({
   const [rooms, setRooms] = useState<EditorRoom[]>(() =>
     initialRooms.map(r => ({ ...r, id: r.id || uuid() }))
   );
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [showAmenityPanel, setShowAmenityPanel] = useState(false);
-  const [zoom, setZoom] = useState(1);
-  const [editingName, setEditingName] = useState<string | null>(null);
-  const [nameInputVal, setNameInputVal] = useState("");
+  const [selectedId,     setSelectedId]     = useState<string | null>(null);
+  const [showAmenity,    setShowAmenity]     = useState(false);
+  const [zoomMul,        setZoomMul]         = useState(1);         // multiplier on auto-fit
+  const [editingName,    setEditingName]     = useState<string | null>(null);
+  const [nameInputVal,   setNameInputVal]    = useState("");
+  const [fitPx,          setFitPx]           = useState(12);        // auto-fit px-per-foot
 
-  const svgRef  = useRef<SVGSVGElement>(null);
-  const dragRef = useRef<{ id: string; offX: number; offY: number } | null>(null);
+  const svgRef    = useRef<SVGSVGElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const dragRef   = useRef<{ id: string; offX: number; offY: number } | null>(null);
   const resizeRef = useRef<{ id: string; origW: number; origL: number; startX: number; startY: number } | null>(null);
+
+  const PAD = 14; // viewBox padding in feet for dimension labels
+
+  // ── auto-fit ResizeObserver ───────────────────────────────────────────────
+
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const calc = () => {
+      const { clientWidth: cw, clientHeight: ch } = el;
+      const viewW = plotWidth  + PAD * 2;
+      const viewH = plotLength + PAD * 2;
+      // fill 90% of the smaller dimension, capped at 24px/ft for readability
+      const scaleX = (cw  * 0.90) / viewW;
+      const scaleY = (ch  * 0.90) / viewH;
+      setFitPx(Math.min(scaleX, scaleY, 24));
+    };
+    calc();
+    const obs = new ResizeObserver(calc);
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [plotWidth, plotLength]);
+
+  // reset zoom to 1 when plot changes
+  useEffect(() => { setZoomMul(1); }, [plotWidth, plotLength]);
 
   // keep parent in sync
   useEffect(() => { onChange(rooms); }, [rooms]);
 
-  // reset when parent pushes new initial rooms (e.g., after a new design loads)
+  // reset rooms when initialRooms change (new design loaded)
+  const roomsKey = initialRooms.map(r => r.name + r.x + r.y).join(",");
   useEffect(() => {
     setRooms(initialRooms.map(r => ({ ...r, id: r.id || uuid() })));
     setSelectedId(null);
-  }, [initialRooms.map(r => r.name + r.x + r.y).join(",")]);
+  }, [roomsKey]);
+
+  // ── SVG pixel size ───────────────────────────────────────────────────────
+
+  const pxPerFt = fitPx * zoomMul;
+  const svgPixelW = (plotWidth  + PAD * 2) * pxPerFt;
+  const svgPixelH = (plotLength + PAD * 2) * pxPerFt;
+
+  // font size in viewBox-feet units — stay readable regardless of zoom
+  const labelSize = Math.max(1.8, Math.min(3.5, 60 / pxPerFt));    // main label
+  const dimSize   = Math.max(1.4, Math.min(2.8, 48 / pxPerFt));    // dimension text
 
   // ── coordinate helpers ────────────────────────────────────────────────────
 
-  const getSVGCoords = useCallback((e: MouseEvent | React.MouseEvent): { x: number; y: number } => {
+  const getSVGCoords = useCallback((e: React.PointerEvent | React.MouseEvent): { x: number; y: number } => {
     const svg = svgRef.current;
     if (!svg) return { x: 0, y: 0 };
     const rect = svg.getBoundingClientRect();
-    const clientX = "nativeEvent" in e ? (e as React.MouseEvent).nativeEvent.clientX : (e as MouseEvent).clientX;
-    const clientY = "nativeEvent" in e ? (e as React.MouseEvent).nativeEvent.clientY : (e as MouseEvent).clientY;
     return {
-      x: ((clientX - rect.left) / rect.width)  * plotWidth,
-      y: ((clientY - rect.top)  / rect.height) * plotLength,
+      x: ((e.clientX - rect.left) / rect.width)  * (plotWidth  + PAD * 2) - PAD,
+      y: ((e.clientY - rect.top)  / rect.height) * (plotLength + PAD * 2) - PAD,
     };
-  }, [plotWidth, plotLength]);
+  }, [plotWidth, plotLength, PAD]);
 
-  function snapGrid(v: number) { return Math.round(v); }
+  const snap = (v: number) => Math.round(v);
 
   // ── drag handlers ─────────────────────────────────────────────────────────
 
   function onRoomPointerDown(e: React.PointerEvent, room: EditorRoom) {
     e.stopPropagation();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
     setSelectedId(room.id);
-    setShowAmenityPanel(false);
-    const coords = getSVGCoords(e);
-    dragRef.current = { id: room.id, offX: coords.x - room.x, offY: coords.y - room.y };
+    setShowAmenity(false);
+    const c = getSVGCoords(e);
+    dragRef.current = { id: room.id, offX: c.x - room.x, offY: c.y - room.y };
   }
 
   function onResizePointerDown(e: React.PointerEvent, room: EditorRoom) {
     e.stopPropagation();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const coords = getSVGCoords(e);
-    resizeRef.current = {
-      id: room.id,
-      origW: room.width,
-      origL: room.length,
-      startX: coords.x,
-      startY: coords.y,
-    };
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    const c = getSVGCoords(e);
+    resizeRef.current = { id: room.id, origW: room.width, origL: room.length, startX: c.x, startY: c.y };
   }
 
   function onSVGPointerMove(e: React.PointerEvent<SVGSVGElement>) {
     if (dragRef.current) {
       const { id, offX, offY } = dragRef.current;
-      const coords = getSVGCoords(e);
+      const c = getSVGCoords(e);
       setRooms(prev => prev.map(r => {
         if (r.id !== id) return r;
-        const nx = snapGrid(Math.max(0, Math.min(plotWidth  - r.width,  coords.x - offX)));
-        const ny = snapGrid(Math.max(0, Math.min(plotLength - r.length, coords.y - offY)));
-        return { ...r, x: nx, y: ny };
+        return {
+          ...r,
+          x: snap(Math.max(0, Math.min(plotWidth  - r.width,  c.x - offX))),
+          y: snap(Math.max(0, Math.min(plotLength - r.length, c.y - offY))),
+        };
       }));
     }
     if (resizeRef.current) {
       const { id, origW, origL, startX, startY } = resizeRef.current;
-      const coords = getSVGCoords(e);
+      const c = getSVGCoords(e);
       setRooms(prev => prev.map(r => {
         if (r.id !== id) return r;
-        const nw = Math.max(4, snapGrid(origW + (coords.x - startX)));
-        const nl = Math.max(4, snapGrid(origL + (coords.y - startY)));
-        const clampedW = Math.min(nw, plotWidth  - r.x);
-        const clampedL = Math.min(nl, plotLength - r.y);
-        return { ...r, width: clampedW, length: clampedL };
+        const nw = snap(Math.max(3, Math.min(origW + (c.x - startX), plotWidth  - r.x)));
+        const nl = snap(Math.max(3, Math.min(origL + (c.y - startY), plotLength - r.y)));
+        return { ...r, width: nw, length: nl };
       }));
     }
   }
@@ -187,20 +212,20 @@ export default function FloorPlanEditor({
   }
 
   function addAmenity(item: { type: string; name: string; color: string; w: number; l: number }) {
-    const newRoom: EditorRoom = {
+    const r: EditorRoom = {
       id: uuid(),
       name: item.name,
       type: item.type,
-      x: snapGrid(Math.max(0, (plotWidth  - item.w) / 2)),
-      y: snapGrid(Math.max(0, (plotLength - item.l) / 2)),
-      width: Math.min(item.w, plotWidth),
+      x: snap(Math.max(0, (plotWidth  - item.w) / 2)),
+      y: snap(Math.max(0, (plotLength - item.l) / 2)),
+      width:  Math.min(item.w, plotWidth),
       length: Math.min(item.l, plotLength),
-      height: item.type === "garden" || item.type === "pool" || item.type === "parking" ? 0 : 10,
+      height: ["garden","pool","parking","terrace","courtyard","balcony"].includes(item.type) ? 0 : 10,
       color: item.color,
     };
-    setRooms(prev => [...prev, newRoom]);
-    setSelectedId(newRoom.id);
-    setShowAmenityPanel(false);
+    setRooms(prev => [...prev, r]);
+    setSelectedId(r.id);
+    setShowAmenity(false);
   }
 
   function startEditName(room: EditorRoom) {
@@ -214,216 +239,274 @@ export default function FloorPlanEditor({
     setEditingName(null);
   }
 
-  function handleReset() {
-    onReset();
-    setSelectedId(null);
-  }
-
   // ── derived ───────────────────────────────────────────────────────────────
 
   const selectedRoom = useMemo(() => rooms.find(r => r.id === selectedId) ?? null, [rooms, selectedId]);
-  const totalArea = useMemo(() => rooms.reduce((s, r) => s + r.width * r.length, 0), [rooms]);
+  const totalArea    = useMemo(() => rooms.reduce((s, r) => s + r.width * r.length, 0), [rooms]);
 
   // ── render ────────────────────────────────────────────────────────────────
 
-  const PAD = 12; // padding in viewBox units for dimension labels
-
   return (
-    <div className="flex h-full overflow-hidden bg-gray-50">
+    <div className="flex flex-col h-full overflow-hidden bg-gray-50">
 
-      {/* ── SVG Canvas ───────────────────────────────────────────────────── */}
-      <div className="flex-1 flex flex-col overflow-hidden relative">
+      {/* ── Toolbar ──────────────────────────────────────────────────────── */}
+      <div className="h-12 bg-white border-b border-gray-200 flex items-center gap-2 px-4 shrink-0 shadow-sm">
+        <span className="text-xs font-bold text-gray-400 uppercase tracking-widest mr-1 hidden sm:block">Floor Plan Editor</span>
+        <div className="h-4 w-px bg-gray-200 hidden sm:block" />
 
-        {/* Toolbar */}
-        <div className="h-11 bg-white border-b border-gray-200 flex items-center gap-2 px-3 shrink-0">
-          <span className="text-xs font-bold text-gray-500 uppercase tracking-wider mr-1">Floor Plan Editor</span>
-          <div className="h-4 w-px bg-gray-200 mx-1" />
+        <button
+          onClick={() => { setShowAmenity(v => !v); setSelectedId(null); }}
+          className={`flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg transition-colors ${showAmenity ? "bg-primary text-white" : "bg-primary text-white hover:bg-primary/90"}`}
+        >
+          <Plus className="w-3.5 h-3.5" /> Add Room
+        </button>
 
-          <button
-            onClick={() => { setShowAmenityPanel(v => !v); setSelectedId(null); }}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-white text-xs font-semibold rounded-lg hover:bg-primary/90 transition-colors"
-          >
-            <Plus className="w-3.5 h-3.5" /> Add Room / Amenity
-          </button>
-
-          {selectedRoom && (
-            <>
-              <div className="h-4 w-px bg-gray-200 mx-1" />
-              <button
-                onClick={() => startEditName(selectedRoom)}
-                className="px-2.5 py-1.5 text-xs text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
-              >
-                Rename
-              </button>
-              <button
-                onClick={deleteSelected}
-                className="flex items-center gap-1 px-2.5 py-1.5 text-xs text-red-600 border border-red-200 rounded-lg hover:bg-red-50 transition-colors"
-              >
-                <Trash2 className="w-3 h-3" /> Delete
-              </button>
-            </>
-          )}
-
-          <div className="ml-auto flex items-center gap-1.5">
-            <button onClick={() => setZoom(z => Math.min(2.5, z + 0.25))} className="p-1.5 rounded-md hover:bg-gray-100"><ZoomIn className="w-3.5 h-3.5" /></button>
-            <span className="text-xs text-gray-500 w-10 text-center">{Math.round(zoom * 100)}%</span>
-            <button onClick={() => setZoom(z => Math.max(0.5, z - 0.25))} className="p-1.5 rounded-md hover:bg-gray-100"><ZoomOut className="w-3.5 h-3.5" /></button>
-            <div className="h-4 w-px bg-gray-200 mx-1" />
+        {selectedRoom && (
+          <>
+            <div className="h-4 w-px bg-gray-200" />
+            <span className="flex items-center gap-1.5 text-xs text-gray-600 font-medium max-w-40 truncate">
+              <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: selectedRoom.color }} />
+              {selectedRoom.name}
+            </span>
             <button
-              onClick={handleReset}
-              className="flex items-center gap-1 px-2.5 py-1.5 text-xs text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
+              onClick={() => startEditName(selectedRoom)}
+              className="px-2.5 py-1.5 text-xs text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
             >
-              <RotateCcw className="w-3 h-3" /> Reset
+              Rename
             </button>
-          </div>
-        </div>
-
-        {/* Name editor popup */}
-        {editingName && selectedRoom && (
-          <div className="absolute top-14 left-1/2 -translate-x-1/2 z-30 bg-white rounded-xl shadow-lg border border-gray-200 p-4 flex items-center gap-2 min-w-64">
-            <input
-              autoFocus
-              className="flex-1 text-sm border border-gray-200 rounded-lg px-3 py-2 outline-none focus:border-primary"
-              value={nameInputVal}
-              onChange={e => setNameInputVal(e.target.value)}
-              onKeyDown={e => { if (e.key === "Enter") commitName(); if (e.key === "Escape") setEditingName(null); }}
-            />
-            <button onClick={commitName} className="px-3 py-2 bg-primary text-white text-xs rounded-lg font-semibold">Save</button>
-            <button onClick={() => setEditingName(null)} className="p-2 hover:bg-gray-100 rounded-lg"><X className="w-4 h-4" /></button>
-          </div>
+            <button
+              onClick={deleteSelected}
+              className="flex items-center gap-1 px-2.5 py-1.5 text-xs text-red-600 border border-red-200 rounded-lg hover:bg-red-50 transition-colors"
+            >
+              <Trash2 className="w-3 h-3" /> Delete
+            </button>
+          </>
         )}
 
-        {/* SVG floor plan */}
-        <div className="flex-1 overflow-auto p-4">
-          <div
-            style={{ width: `${(plotWidth + PAD * 2) * zoom * 7}px`, margin: "0 auto" }}
+        {/* right side */}
+        <div className="ml-auto flex items-center gap-1.5">
+          <button onClick={() => setZoomMul(z => Math.min(3, +(z + 0.2).toFixed(1)))} className="p-2 rounded-md hover:bg-gray-100 transition-colors" title="Zoom In">
+            <ZoomIn className="w-4 h-4 text-gray-600" />
+          </button>
+          <span className="text-xs text-gray-500 w-10 text-center tabular-nums">{Math.round(zoomMul * 100)}%</span>
+          <button onClick={() => setZoomMul(z => Math.max(0.4, +(z - 0.2).toFixed(1)))} className="p-2 rounded-md hover:bg-gray-100 transition-colors" title="Zoom Out">
+            <ZoomOut className="w-4 h-4 text-gray-600" />
+          </button>
+          <button onClick={() => setZoomMul(1)} className="p-2 rounded-md hover:bg-gray-100 transition-colors" title="Fit to screen">
+            <Maximize2 className="w-4 h-4 text-gray-500" />
+          </button>
+          <div className="h-4 w-px bg-gray-200 mx-1" />
+          <button
+            onClick={() => { onReset(); setSelectedId(null); setZoomMul(1); }}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
           >
+            <RotateCcw className="w-3 h-3" /> Reset
+          </button>
+        </div>
+      </div>
+
+      {/* ── Canvas area (scroll + SVG + floating amenity panel) ──────────── */}
+      <div className="flex-1 min-h-0 relative">
+
+        {/* Scrollable canvas */}
+        <div
+          ref={scrollRef}
+          className="absolute inset-0 overflow-auto"
+          style={{ background: "radial-gradient(circle at 50% 50%, #f1f5f9 0%, #e2e8f0 100%)" }}
+          onClick={() => { setSelectedId(null); }}
+        >
+          {/* Name-editing popup */}
+          {editingName && selectedRoom && (
+            <div className="fixed top-28 left-1/2 -translate-x-1/2 z-50 bg-white rounded-2xl shadow-2xl border border-gray-200 p-4 flex items-center gap-2 min-w-72">
+              <input
+                autoFocus
+                className="flex-1 text-sm border border-gray-200 rounded-xl px-3 py-2.5 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                value={nameInputVal}
+                onChange={e => setNameInputVal(e.target.value)}
+                onKeyDown={e => { if (e.key === "Enter") commitName(); if (e.key === "Escape") setEditingName(null); }}
+                placeholder="Room name…"
+              />
+              <button onClick={commitName} className="px-4 py-2.5 bg-primary text-white text-xs rounded-xl font-semibold hover:bg-primary/90">Save</button>
+              <button onClick={() => setEditingName(null)} className="p-2.5 hover:bg-gray-100 rounded-xl"><X className="w-4 h-4 text-gray-400" /></button>
+            </div>
+          )}
+
+          {/* SVG floor plan — sized by auto-fit + zoom */}
+          <div className="flex items-center justify-center min-h-full py-6 px-6">
             <svg
               ref={svgRef}
               viewBox={`${-PAD} ${-PAD} ${plotWidth + PAD * 2} ${plotLength + PAD * 2}`}
-              style={{ width: "100%", height: "auto", display: "block", cursor: dragRef.current ? "grabbing" : "default" }}
+              width={svgPixelW}
+              height={svgPixelH}
+              style={{
+                display: "block",
+                cursor: dragRef.current ? "grabbing" : "default",
+                filter: "drop-shadow(0 8px 24px rgba(0,0,0,0.12))",
+                borderRadius: "4px",
+                flexShrink: 0,
+              }}
               onPointerMove={onSVGPointerMove}
               onPointerUp={onSVGPointerUp}
               onPointerLeave={onSVGPointerUp}
-              onClick={() => { setSelectedId(null); setShowAmenityPanel(false); }}
+              onClick={e => { e.stopPropagation(); setSelectedId(null); setShowAmenity(false); }}
             >
-              {/* Grid */}
+              {/* Defs */}
               <defs>
-                <pattern id="grid1" width="1" height="1" patternUnits="userSpaceOnUse">
-                  <path d="M 1 0 L 0 0 0 1" fill="none" stroke="#e5e7eb" strokeWidth="0.08" />
+                <pattern id="fp-grid1" width="1" height="1" patternUnits="userSpaceOnUse">
+                  <path d="M1,0 L0,0 0,1" fill="none" stroke="#dde1e7" strokeWidth="0.06"/>
                 </pattern>
-                <pattern id="grid5" width="5" height="5" patternUnits="userSpaceOnUse">
-                  <rect width="5" height="5" fill="url(#grid1)" />
-                  <path d="M 5 0 L 0 0 0 5" fill="none" stroke="#d1d5db" strokeWidth="0.15" />
+                <pattern id="fp-grid5" width="5" height="5" patternUnits="userSpaceOnUse">
+                  <rect width="5" height="5" fill="url(#fp-grid1)"/>
+                  <path d="M5,0 L0,0 0,5" fill="none" stroke="#c4cad4" strokeWidth="0.12"/>
                 </pattern>
+                <filter id="room-shadow" x="-5%" y="-5%" width="110%" height="110%">
+                  <feDropShadow dx="0" dy="0.3" stdDeviation="0.4" floodColor="#00000025"/>
+                </filter>
               </defs>
 
-              {/* Plot background + grid */}
-              <rect x="0" y="0" width={plotWidth} height={plotLength} fill="url(#grid5)" />
-              <rect x="0" y="0" width={plotWidth} height={plotLength} fill="none" stroke="#1e293b" strokeWidth="0.7" />
+              {/* Plot background */}
+              <rect x="0" y="0" width={plotWidth} height={plotLength} fill="#fafbfc" />
+              <rect x="0" y="0" width={plotWidth} height={plotLength} fill="url(#fp-grid5)" />
+              <rect x="0" y="0" width={plotWidth} height={plotLength} fill="none" stroke="#1e293b" strokeWidth="0.5" />
 
-              {/* Dimension lines */}
-              {/* Width (below) */}
-              <line x1="0" y1={plotLength + 5} x2={plotWidth} y2={plotLength + 5} stroke="#374151" strokeWidth="0.3" />
-              <line x1="0" y1={plotLength + 3.5} x2="0" y2={plotLength + 6.5} stroke="#374151" strokeWidth="0.3" />
-              <line x1={plotWidth} y1={plotLength + 3.5} x2={plotWidth} y2={plotLength + 6.5} stroke="#374151" strokeWidth="0.3" />
-              <text x={plotWidth / 2} y={plotLength + 9} textAnchor="middle" fontSize="3" fill="#374151" fontWeight="bold">{plotWidth} ft</text>
+              {/* Dimension line — width (bottom) */}
+              {(() => {
+                const y0 = plotLength + 4;
+                return (
+                  <g>
+                    <line x1="0" y1={y0} x2={plotWidth} y2={y0} stroke="#475569" strokeWidth="0.25" markerEnd="none"/>
+                    <line x1="0" y1={y0 - 1.5} x2="0" y2={y0 + 1.5} stroke="#475569" strokeWidth="0.25"/>
+                    <line x1={plotWidth} y1={y0 - 1.5} x2={plotWidth} y2={y0 + 1.5} stroke="#475569" strokeWidth="0.25"/>
+                    <text x={plotWidth / 2} y={y0 + 5} textAnchor="middle" fontSize={dimSize} fill="#475569" fontWeight="700" fontFamily="sans-serif">
+                      {plotWidth} ft
+                    </text>
+                  </g>
+                );
+              })()}
 
-              {/* Length (right) */}
-              <line x1={plotWidth + 5} y1="0" x2={plotWidth + 5} y2={plotLength} stroke="#374151" strokeWidth="0.3" />
-              <line x1={plotWidth + 3.5} y1="0" x2={plotWidth + 6.5} y2="0" stroke="#374151" strokeWidth="0.3" />
-              <line x1={plotWidth + 3.5} y1={plotLength} x2={plotWidth + 6.5} y2={plotLength} stroke="#374151" strokeWidth="0.3" />
-              <text x={plotWidth + 9} y={plotLength / 2} textAnchor="middle" fontSize="3" fill="#374151" fontWeight="bold" transform={`rotate(90, ${plotWidth + 9}, ${plotLength / 2})`}>{plotLength} ft</text>
+              {/* Dimension line — length (right) */}
+              {(() => {
+                const x0 = plotWidth + 4;
+                return (
+                  <g>
+                    <line x1={x0} y1="0" x2={x0} y2={plotLength} stroke="#475569" strokeWidth="0.25"/>
+                    <line x1={x0 - 1.5} y1="0" x2={x0 + 1.5} y2="0" stroke="#475569" strokeWidth="0.25"/>
+                    <line x1={x0 - 1.5} y1={plotLength} x2={x0 + 1.5} y2={plotLength} stroke="#475569" strokeWidth="0.25"/>
+                    <text
+                      x={x0 + 5} y={plotLength / 2}
+                      textAnchor="middle" fontSize={dimSize} fill="#475569" fontWeight="700" fontFamily="sans-serif"
+                      transform={`rotate(90,${x0 + 5},${plotLength / 2})`}
+                    >
+                      {plotLength} ft
+                    </text>
+                  </g>
+                );
+              })()}
 
               {/* North arrow */}
-              <g transform={`translate(${plotWidth + 5}, -8)`}>
-                <line x1="0" y1="4" x2="0" y2="0" stroke="#374151" strokeWidth="0.5" />
-                <polygon points="0,-1 -1.2,1.5 0,0.8 1.2,1.5" fill="#374151" />
-                <text x="0" y="-2.5" textAnchor="middle" fontSize="3" fill="#374151" fontWeight="bold">N</text>
+              <g transform={`translate(${plotWidth + 4}, ${-PAD * 0.5})`}>
+                <circle cx="0" cy="0" r="3.2" fill="#1e293b" opacity="0.9"/>
+                <line x1="0" y1="2.5" x2="0" y2="-2" stroke="white" strokeWidth="0.5"/>
+                <polygon points="0,-2.5 -1.1,0.5 0,-0.3 1.1,0.5" fill="white"/>
+                <text x="0" y="-5" textAnchor="middle" fontSize={dimSize * 0.85} fill="#1e293b" fontWeight="800" fontFamily="sans-serif">N</text>
               </g>
 
-              {/* Rooms */}
+              {/* Scale bar */}
+              <g transform={`translate(0, ${plotLength + 8})`}>
+                {[0,5,10].map((v, i) => (
+                  <g key={i}>
+                    <rect x={v} y="0" width="5" height="1.5" fill={i % 2 === 0 ? "#475569" : "white"} stroke="#475569" strokeWidth="0.15"/>
+                    <text x={v} y="4" textAnchor="middle" fontSize={dimSize * 0.7} fill="#64748b" fontFamily="sans-serif">{v}</text>
+                  </g>
+                ))}
+                <text x="11" y="4" textAnchor="start" fontSize={dimSize * 0.7} fill="#64748b" fontFamily="sans-serif">ft</text>
+              </g>
+
+              {/* ── Rooms ────────────────────────────────────────────────── */}
               {rooms.map(room => {
                 const isSelected = room.id === selectedId;
-                const fill = lighten(room.color, 0.72);
-                const isOutdoor = room.height === 0 || ["garden", "pool", "courtyard", "terrace", "balcony"].includes(room.type ?? "");
-                const roomFill = isOutdoor ? lighten(room.color, 0.45) : fill;
+                const isOpen = room.height === 0 || ["garden","pool","courtyard","terrace","balcony","chowk","mutram","uthon","angan"].some(
+                  k => (room.type ?? "").includes(k) || room.name.toLowerCase().includes(k)
+                );
+                const fillBase = lighten(room.color, isOpen ? 0.45 : 0.72);
+                const minDim = Math.min(room.width, room.length);
+                const showLabel  = room.width > 2.5 && room.length > 2.5;
+                const showDims   = room.width > 4 && room.length > 4;
+                const fontSize   = Math.max(1.6, Math.min(labelSize, room.width / (room.name.length * 0.48)));
+                const shortName  = room.name.length > 20 && room.width < 12
+                  ? room.name.split(/[\s(/]/)[0]
+                  : room.name;
 
                 return (
-                  <g key={room.id}>
-                    {/* Room rect */}
+                  <g key={room.id} filter="url(#room-shadow)">
+                    {/* Fill */}
                     <rect
                       x={room.x} y={room.y}
                       width={room.width} height={room.length}
-                      fill={roomFill}
+                      fill={fillBase}
                       stroke={isSelected ? "#6366f1" : room.color}
-                      strokeWidth={isSelected ? 0.5 : 0.3}
-                      strokeDasharray={isOutdoor ? "1,0.5" : undefined}
-                      rx="0.3"
+                      strokeWidth={isSelected ? 0.45 : 0.25}
+                      strokeDasharray={isOpen ? "1.2,0.5" : undefined}
+                      rx="0.25"
                       style={{ cursor: "grab" }}
                       onPointerDown={e => onRoomPointerDown(e, room)}
                       onClick={e => e.stopPropagation()}
                     />
-
-                    {/* Color accent on left edge */}
+                    {/* Left accent bar */}
                     <rect
                       x={room.x} y={room.y}
-                      width={Math.min(0.8, room.width * 0.08)}
+                      width={Math.min(0.7, room.width * 0.1)}
                       height={room.length}
                       fill={room.color}
                       style={{ pointerEvents: "none" }}
                     />
-
-                    {/* Selection highlight */}
+                    {/* Selection dashed ring */}
                     {isSelected && (
                       <rect
-                        x={room.x - 0.3} y={room.y - 0.3}
-                        width={room.width + 0.6} height={room.length + 0.6}
-                        fill="none" stroke="#6366f1" strokeWidth="0.4"
-                        strokeDasharray="1.5,0.7"
+                        x={room.x - 0.35} y={room.y - 0.35}
+                        width={room.width + 0.7} height={room.length + 0.7}
+                        fill="none" stroke="#6366f1" strokeWidth="0.35"
+                        strokeDasharray="1.8,0.8"
                         style={{ pointerEvents: "none" }}
                       />
                     )}
-
-                    {/* Room label */}
-                    {room.width > 4 && room.length > 4 && (
-                      <>
-                        <text
-                          x={room.x + room.width / 2}
-                          y={room.y + room.length / 2 - (room.length > 8 ? 1.5 : 0)}
-                          textAnchor="middle"
-                          dominantBaseline="middle"
-                          fontSize={Math.max(1.8, Math.min(3.2, room.width / (room.name.length * 0.52)))}
-                          fontWeight="600"
-                          fill="#1e293b"
-                          style={{ pointerEvents: "none", userSelect: "none" }}
-                        >
-                          {room.name.length > 18 && room.width < 14 ? room.name.split(/[\s(/]/)[0] : room.name}
-                        </text>
-                        {room.length > 7 && (
-                          <text
-                            x={room.x + room.width / 2}
-                            y={room.y + room.length / 2 + 2.5}
-                            textAnchor="middle"
-                            dominantBaseline="middle"
-                            fontSize="1.8"
-                            fill="#64748b"
-                            style={{ pointerEvents: "none", userSelect: "none" }}
-                          >
-                            {room.width}×{room.length} ft
-                          </text>
-                        )}
-                      </>
+                    {/* Room name label */}
+                    {showLabel && (
+                      <text
+                        x={room.x + room.width / 2}
+                        y={room.y + room.length / 2 + (showDims ? -fontSize * 0.7 : 0)}
+                        textAnchor="middle"
+                        dominantBaseline="middle"
+                        fontSize={fontSize}
+                        fontWeight="700"
+                        fontFamily="sans-serif"
+                        fill="#1e293b"
+                        style={{ pointerEvents: "none", userSelect: "none" }}
+                      >
+                        {shortName}
+                      </text>
                     )}
-
-                    {/* Resize handle (bottom-right corner) */}
+                    {/* Dimension sub-label */}
+                    {showDims && (
+                      <text
+                        x={room.x + room.width / 2}
+                        y={room.y + room.length / 2 + fontSize * 0.8}
+                        textAnchor="middle"
+                        dominantBaseline="middle"
+                        fontSize={dimSize * 0.85}
+                        fontFamily="sans-serif"
+                        fill="#64748b"
+                        style={{ pointerEvents: "none", userSelect: "none" }}
+                      >
+                        {room.width}×{room.length} ft
+                      </text>
+                    )}
+                    {/* Resize handle */}
                     {isSelected && (
                       <rect
-                        x={room.x + room.width - 2}
-                        y={room.y + room.length - 2}
-                        width="2.5" height="2.5"
-                        fill="#6366f1"
-                        rx="0.4"
+                        x={room.x + room.width - 2.2} y={room.y + room.length - 2.2}
+                        width="2.8" height="2.8"
+                        fill="#6366f1" rx="0.5"
                         style={{ cursor: "se-resize" }}
                         onPointerDown={e => { e.stopPropagation(); onResizePointerDown(e, room); }}
                       />
@@ -435,69 +518,67 @@ export default function FloorPlanEditor({
           </div>
         </div>
 
-        {/* Status bar */}
-        <div className="h-8 bg-white border-t border-gray-200 flex items-center px-4 gap-4 text-xs text-gray-500 shrink-0">
-          <span><span className="font-semibold text-gray-700">{rooms.length}</span> rooms</span>
-          <span>Built-up: <span className="font-semibold text-gray-700">{Math.round(totalArea)} sq ft</span></span>
-          <span>Plot: <span className="font-semibold text-gray-700">{plotWidth}×{plotLength} ft</span></span>
-          {selectedRoom && (
-            <>
-              <div className="h-3 w-px bg-gray-200" />
-              <span className="flex items-center gap-1.5">
-                <span
-                  className="w-2.5 h-2.5 rounded-sm inline-block"
-                  style={{ background: selectedRoom.color }}
-                />
-                <span className="font-medium text-gray-700">{selectedRoom.name}</span>
-                — {selectedRoom.width}×{selectedRoom.length} ft ({Math.round(selectedRoom.width * selectedRoom.length)} sq ft)
-              </span>
-            </>
-          )}
-          <div className="ml-auto flex items-center gap-1 text-gray-400">
-            <Move className="w-3 h-3" /> Drag to move · Drag ■ corner to resize
+        {/* ── Floating Amenity Panel ──────────────────────────────────────── */}
+        {showAmenity && (
+          <div
+            className="absolute top-4 right-4 bottom-4 w-64 bg-white rounded-2xl shadow-2xl border border-gray-200 flex flex-col overflow-hidden z-20"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="h-12 border-b border-gray-100 flex items-center px-4 gap-2 shrink-0">
+              <Plus className="w-4 h-4 text-primary" />
+              <span className="text-sm font-bold text-gray-800">Add to Floor Plan</span>
+              <button onClick={() => setShowAmenity(false)} className="ml-auto p-1.5 hover:bg-gray-100 rounded-lg">
+                <X className="w-4 h-4 text-gray-400" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-3 space-y-4">
+              {AMENITY_GROUPS.map(group => (
+                <div key={group.label}>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-2 px-1">{group.label}</p>
+                  <div className="space-y-0.5">
+                    {group.items.map(item => (
+                      <button
+                        key={item.type}
+                        onClick={() => addAmenity(item)}
+                        className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left hover:bg-gray-50 active:bg-gray-100 border border-transparent hover:border-gray-200 transition-all group"
+                      >
+                        <span className="text-base leading-none">{item.emoji}</span>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-semibold text-gray-700 group-hover:text-primary transition-colors leading-tight">{item.name}</p>
+                          <p className="text-[10px] text-gray-400 mt-0.5">{item.w}×{item.l} ft</p>
+                        </div>
+                        <span className="w-3 h-3 rounded-sm shrink-0" style={{ background: item.color }} />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
-      {/* ── Amenity Panel ────────────────────────────────────────────────── */}
-      {showAmenityPanel && (
-        <div className="w-64 bg-white border-l border-gray-200 flex flex-col overflow-hidden shrink-0">
-          <div className="h-11 border-b border-gray-200 flex items-center px-4 gap-2 shrink-0">
-            <Plus className="w-4 h-4 text-primary" />
-            <span className="text-sm font-bold text-gray-800">Add to Floor Plan</span>
-            <button onClick={() => setShowAmenityPanel(false)} className="ml-auto p-1 hover:bg-gray-100 rounded-md">
-              <X className="w-4 h-4 text-gray-400" />
-            </button>
-          </div>
-
-          <div className="flex-1 overflow-y-auto p-3 space-y-4">
-            {AMENITY_GROUPS.map(group => (
-              <div key={group.label}>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-2">{group.label}</p>
-                <div className="space-y-1">
-                  {group.items.map(item => (
-                    <button
-                      key={item.type}
-                      onClick={() => addAmenity(item)}
-                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left hover:bg-gray-50 border border-transparent hover:border-gray-200 transition-all group"
-                    >
-                      <span className="text-base">{item.emoji}</span>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-semibold text-gray-700 group-hover:text-primary transition-colors">{item.name}</p>
-                        <p className="text-[10px] text-gray-400">{item.w}×{item.l} ft default</p>
-                      </div>
-                      <span
-                        className="w-3 h-3 rounded-sm shrink-0"
-                        style={{ background: item.color }}
-                      />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
+      {/* ── Status Bar ───────────────────────────────────────────────────── */}
+      <div className="h-9 bg-white border-t border-gray-200 flex items-center px-4 gap-5 text-xs text-gray-500 shrink-0">
+        <span><span className="font-semibold text-gray-700">{rooms.length}</span> rooms</span>
+        <span>Built-up: <span className="font-semibold text-gray-700">{Math.round(totalArea).toLocaleString()} sq ft</span></span>
+        <span>Plot: <span className="font-semibold text-gray-700">{plotWidth}×{plotLength} ft</span></span>
+        {selectedRoom && (
+          <>
+            <div className="h-3 w-px bg-gray-200" />
+            <span className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-sm" style={{ background: selectedRoom.color }} />
+              <span className="font-medium text-gray-700">{selectedRoom.name}</span>
+              <span className="text-gray-400">—</span>
+              <span>{selectedRoom.width}×{selectedRoom.length} ft ({Math.round(selectedRoom.width * selectedRoom.length)} sq ft)</span>
+            </span>
+          </>
+        )}
+        <div className="ml-auto flex items-center gap-1.5 text-gray-400">
+          <Move className="w-3 h-3" />
+          <span>Drag to move · Corner ■ to resize</span>
         </div>
-      )}
+      </div>
     </div>
   );
 }

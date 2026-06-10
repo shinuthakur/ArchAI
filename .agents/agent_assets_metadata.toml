@@ -1,0 +1,38 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "OI1RknnKA-rX4gxJ12bXK"
+uri = "file://artifacts/infra-design/public/images/home-rajasthani-haveli.png"
+type = "image"
+title = "Rajasthani Haveli exterior"
+
+[[generated]]
+id = "RMXPRRVfDy7il2Eaw36_7"
+uri = "file://artifacts/infra-design/public/images/home-marathi-wada.png"
+type = "image"
+title = "Marathi Wada exterior"
+
+[[generated]]
+id = "tjFUWD9z7Lz_8pXYfLIEx"
+uri = "file://artifacts/infra-design/public/images/home-goan-colonial.png"
+type = "image"
+title = "Goan Colonial exterior"
+
+[[generated]]
+id = "9pc_y073HP_hhgaIJ0Emp"
+uri = "file://artifacts/infra-design/public/images/home-bengali-traditional.png"
+type = "image"
+title = "Bengali Dalan Bari exterior"
+
+[[generated]]
+id = "x_hwqfcD1-ANLPzjGadB-"
+uri = "file://artifacts/infra-design/public/images/home-himachali-wood.png"
+type = "image"
+title = "Himachali Kath-Kuni mountain home"
+
+[[generated]]
+id = "Ai7d7u1u47GlKv-i07eBQ"
+uri = "file://artifacts/infra-design/public/images/home-chettinad-mansion.png"
+type = "image"
+title = "Chettinad Grand Mansion exterior"

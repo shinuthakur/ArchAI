@@ -332,15 +332,22 @@ export default function Preview() {
   const { data, isLoading, isError } = useDesignDetails(uploadId);
 
   const STYLE_IMAGES: Record<string, string> = {
-    modern:             `${import.meta.env.BASE_URL}images/home-modern.png`,
-    modern_minimalist:  `${import.meta.env.BASE_URL}images/house-modern-30x50.jpg`,
-    traditional_indian: `${import.meta.env.BASE_URL}images/home-traditional.png`,
-    traditional_haveli: `${import.meta.env.BASE_URL}images/home-traditional.png`,
-    compact_urban:      `${import.meta.env.BASE_URL}images/home-urban.png`,
-    luxury_villa:       `${import.meta.env.BASE_URL}images/house-luxury-villa.jpg`,
-    kerala_traditional: `${import.meta.env.BASE_URL}images/home-kerala.jpg`,
-    south_dravidian:    `${import.meta.env.BASE_URL}images/home-south-indian.jpg`,
-    northeast_tribal:   `${import.meta.env.BASE_URL}images/home-northeast.jpg`,
+    modern:               `${import.meta.env.BASE_URL}images/home-modern.png`,
+    modern_minimalist:    `${import.meta.env.BASE_URL}images/house-modern-30x50.jpg`,
+    traditional_indian:   `${import.meta.env.BASE_URL}images/home-traditional.png`,
+    traditional_haveli:   `${import.meta.env.BASE_URL}images/home-traditional.png`,
+    compact_urban:        `${import.meta.env.BASE_URL}images/home-urban.png`,
+    luxury_villa:         `${import.meta.env.BASE_URL}images/house-luxury-villa.jpg`,
+    kerala_traditional:   `${import.meta.env.BASE_URL}images/home-kerala.jpg`,
+    south_dravidian:      `${import.meta.env.BASE_URL}images/home-south-indian.jpg`,
+    northeast_tribal:     `${import.meta.env.BASE_URL}images/home-northeast.jpg`,
+    // New 6 Indian regional styles
+    rajasthani_haveli:    `${import.meta.env.BASE_URL}images/home-rajasthani-haveli.png`,
+    marathi_wada:         `${import.meta.env.BASE_URL}images/home-marathi-wada.png`,
+    goan_colonial:        `${import.meta.env.BASE_URL}images/home-goan-colonial.png`,
+    bengali_traditional:  `${import.meta.env.BASE_URL}images/home-bengali-traditional.png`,
+    himachali_wood:       `${import.meta.env.BASE_URL}images/home-himachali-wood.png`,
+    chettinad_mansion:    `${import.meta.env.BASE_URL}images/home-chettinad-mansion.png`,
   };
 
   const [viewMode, setViewMode] = useState<"render" | "3d" | "2d">("render");

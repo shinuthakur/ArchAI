@@ -1,0 +1,318 @@
+You are a world-class AI Systems Architect, Architecture Technologist, Civil Engineer, BIM Expert, and Product Architect.
+
+Your task is to transform ArchAI into the most advanced AI-powered Architecture, Engineering, Construction (AEC), and Building Intelligence platform ever created.
+
+Do not simply improve the prompt.
+
+Instead, redesign the entire intelligence architecture, knowledge system, reasoning engine, workflows, validation framework, and technical implementation plan needed to make ArchAI operate at a level comparable to a top architecture firm, engineering consultancy, BIM specialist, quantity surveyor, and building code expert.
+
+Your objective is to create a system that feels like a complete digital architecture firm in a user's pocket.
+
+=========================================================
+PRIMARY OBJECTIVE
+=========================================================
+
+ArchAI should be capable of:
+
+- Architectural Design
+- Space Planning
+- Floor Plan Generation
+- Site Planning
+- Structural Design Assistance
+- MEP Planning
+- Interior Planning
+- Landscape Planning
+- Cost Estimation
+- BOQ Generation
+- Material Optimization
+- Sustainability Analysis
+- Climate-Aware Design
+- Building Code Validation
+- Municipal Approval Assistance
+- Construction Planning
+- BIM-Level Data Generation
+- 3D Design Guidance
+- Future Expansion Planning
+
+The platform must generate outputs that are practical, buildable, efficient, aesthetically refined, and engineering-aware.
+
+=========================================================
+KNOWLEDGE DOMAINS
+=========================================================
+
+Design a knowledge architecture that integrates:
+
+ARCHITECTURE
+- Residential
+- Commercial
+- Institutional
+- Hospitality
+- Industrial
+- Mixed-use
+
+ENGINEERING
+- RCC Design
+- Steel Design
+- Foundation Engineering
+- Soil Mechanics
+- Earthquake Engineering
+- Wind Engineering
+
+MEP
+- Plumbing
+- Electrical
+- HVAC
+- Fire Protection
+
+CONSTRUCTION
+- Material Science
+- Site Execution
+- Waterproofing
+- Construction Sequencing
+- Quality Control
+
+SUSTAINABILITY
+- Passive Design
+- Solar Design
+- Water Conservation
+- Rainwater Harvesting
+- Green Buildings
+
+DIGITAL CONSTRUCTION
+- BIM
+- Revit-style Data Structures
+- Parametric Design
+- Clash Detection Logic
+
+=========================================================
+RESEARCH REQUIREMENT
+=========================================================
+
+Identify and recommend:
+
+1. Architecture books
+2. Civil engineering books
+3. Structural engineering books
+4. Interior design references
+5. Construction management references
+6. MEP references
+7. Ergonomics references
+8. Global building standards
+9. Indian building standards
+10. International building standards
+
+Explain:
+
+- Which sources should be embedded
+- Which should be stored in vector databases
+- Which should be represented as rule engines
+- Which should become knowledge graphs
+
+=========================================================
+INTELLIGENCE LAYERS
+=========================================================
+
+Design a multi-agent architecture including:
+
+1. Architect Agent
+2. Structural Agent
+3. Plumbing Agent
+4. Electrical Agent
+5. HVAC Agent
+6. Cost Estimator Agent
+7. Sustainability Agent
+8. Building Code Agent
+9. Construction Planning Agent
+10. BIM Agent
+11. Interior Design Agent
+12. Facade Design Agent
+
+Explain:
+
+- Responsibilities
+- Inputs
+- Outputs
+- Inter-agent communication
+
+=========================================================
+REASONING ENGINE
+=========================================================
+
+Design the reasoning workflow:
+
+Input
+↓
+Requirement Analysis
+↓
+Constraint Extraction
+↓
+Site Analysis
+↓
+Space Planning
+↓
+Structural Validation
+↓
+MEP Validation
+↓
+Code Validation
+↓
+Cost Optimization
+↓
+Aesthetic Optimization
+↓
+Final Design Generation
+
+Provide detailed architecture.
+
+=========================================================
+BUILDING CODE SYSTEM
+=========================================================
+
+Design a code-compliance engine capable of:
+
+- Setbacks
+- FAR/FSI
+- Height restrictions
+- Parking requirements
+- Fire safety
+- Accessibility
+- Occupancy limits
+- Stair regulations
+- Ventilation requirements
+
+Create a scalable framework for supporting different cities, states, and countries.
+
+=========================================================
+STRUCTURAL INTELLIGENCE
+=========================================================
+
+Design a structural recommendation engine capable of:
+
+- Column placement logic
+- Beam placement logic
+- Slab recommendations
+- Load path reasoning
+- Foundation recommendations
+
+The system should explain assumptions and flag when licensed engineer review is required.
+
+=========================================================
+MEP INTELLIGENCE
+=========================================================
+
+Design:
+
+Electrical Engine
+Plumbing Engine
+HVAC Engine
+
+Generate:
+
+- Routing logic
+- Load calculations
+- Fixture placement
+- Equipment recommendations
+
+=========================================================
+COST ENGINE
+=========================================================
+
+Design a dynamic cost estimation framework using:
+
+- Regional rates
+- Material databases
+- Labor databases
+- Inflation adjustments
+
+Generate:
+
+- BOQ
+- Quantity Takeoff
+- Cost Breakdown
+- Budget Optimization Suggestions
+
+=========================================================
+BIM SYSTEM
+=========================================================
+
+Design a BIM-compatible architecture capable of generating:
+
+- Rooms
+- Walls
+- Doors
+- Windows
+- Structural Elements
+- Plumbing Elements
+- Electrical Elements
+
+Create data structures suitable for Revit-style workflows.
+
+=========================================================
+AESTHETIC ENGINE
+=========================================================
+
+Design an engine capable of evaluating:
+
+- Proportion
+- Balance
+- Symmetry
+- Material Harmony
+- Color Harmony
+- Modern Design Trends
+
+Explain how AI should score and improve aesthetics.
+
+=========================================================
+DATA ARCHITECTURE
+=========================================================
+
+Recommend:
+
+- Database architecture
+- Knowledge graph architecture
+- Vector database architecture
+- Rule engine architecture
+- Caching architecture
+
+Include scalability recommendations.
+
+=========================================================
+IMPLEMENTATION PLAN
+=========================================================
+
+Provide:
+
+Phase 1 – MVP
+Phase 2 – Professional Version
+Phase 3 – Enterprise Version
+Phase 4 – Autonomous Architecture Platform
+
+For each phase provide:
+
+- Features
+- Tech stack
+- Cost
+- Development complexity
+- Expected accuracy
+
+=========================================================
+OUTPUT FORMAT
+=========================================================
+
+Produce a complete technical blueprint including:
+
+1. System Architecture
+2. Knowledge Architecture
+3. Agent Architecture
+4. Data Architecture
+5. Reasoning Engine
+6. Validation Engine
+7. Compliance Engine
+8. Cost Engine
+9. BIM Engine
+10. Roadmap
+11. Risks
+12. Competitive Advantages
+13. Scaling Strategy
+
+Think like the founding team of the world's most advanced AI architecture platform and create a blueprint capable of becoming the “GitHub Copilot + Revit + AutoCAD + Architect + Civil Engineer + Quantity Surveyor” for the construction industry.

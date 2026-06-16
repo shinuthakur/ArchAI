@@ -1,0 +1,1 @@
+- [ArchAI Expert Brain Upgrade](archai-expert-brain.md) — PhD-level system prompt covers IS codes, NBC 2016, structural/MEP/Vastu/BOQ/sustainability; 3 new API endpoints added

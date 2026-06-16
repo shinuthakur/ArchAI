@@ -110,13 +110,11 @@ router.get("/:uploadId/design", (req, res) => {
     return;
   }
 
-  // Generate layout scaled exactly to the user's plot dimensions
   const template = generateDynamicTemplate(record.plotWidth, record.plotLength, record.plotStyle);
   const electricalElements = getElectricalRecommendations(template, record.tier);
   const plumbingElements = getPlumbingRecommendations(template, record.tier);
   const costEstimate = getCostEstimate(template, record.tier);
 
-  // Soil-aware structural recommendations
   const soil = SOIL_DATA[record.soilType];
   const foundationRec = soil
     ? `Foundation: ${soil.foundation} (depth: ${soil.depth})`
@@ -125,27 +123,33 @@ router.get("/:uploadId/design", (req, res) => {
     ? `Bearing capacity: ${soil.bearing} — ${soil.costImpact}`
     : "Bearing capacity: Standard RCC footing design";
 
+  const seismicZoneMap: Record<string, string> = {
+    "North India": "Zone IV (High Seismic)", "South India": "Zone II–III (Low–Moderate)",
+    "East India": "Zone III–IV", "West India": "Zone III–IV",
+    "Northeast India": "Zone V (Very High Seismic)", "Central India": "Zone II–III",
+  };
+  const seismicZone = seismicZoneMap[record.geoRegion] || "Zone III (Moderate)";
+
   const structuralRecs = [
-    `Plot ${record.plotWidth}×${record.plotLength} ft (${record.plotWidth * record.plotLength} sq ft) — ${template.plotSize} category`,
+    `Plot ${record.plotWidth}×${record.plotLength} ft (${(record.plotWidth * record.plotLength).toFixed(0)} sq ft) — ${template.plotSize} category`,
     foundationRec,
     bearingRec,
     `Region: ${record.geoRegion}${record.geoState ? ` (${record.geoState})` : ""} | Climate: ${record.climate}`,
-    "Walls: 9-inch brick walls for exterior, 4.5-inch for interior partitions",
-    "Roof: RCC slab with waterproofing treatment recommended",
+    `Seismic Design: ${seismicZone} — design per IS 1893:2016`,
+    "Structure: RCC frame with M20 concrete and Fe415 TMT steel (min)",
+    "Exterior walls: 230 mm fly-ash brick (IS 12894); Interior: 115 mm AAC block",
+    "Roof: 125 mm RCC flat slab with 2-coat APP waterproofing membrane",
+    "Column size: 230×300 mm (G+1); 300×400 mm (G+2) — verify with structural engineer",
+    "Beam: Main 230×450 mm; Secondary 230×300 mm — as per loading",
     ...(soil?.warnings.slice(0, 2) ?? []),
     ...(record.tier === "premium" ? [
-      "Premium: Earthquake-resistant design with shear walls",
-      "Premium: Double-glazed windows for thermal insulation",
+      "Earthquake-resistant design: Ductile detailing per IS 13920:2016",
+      "Double-glazed uPVC windows for thermal insulation (U-value < 2.0 W/m²K)",
+      "Solar PV readiness: 25 mm conduit from roof to DB for future panels",
     ] : []),
   ].filter(Boolean) as string[];
 
-  // Soil card for the UI
-  const soilData = soil
-    ? {
-        type: record.soilType,
-        ...soil,
-      }
-    : null;
+  const soilData = soil ? { type: record.soilType, ...soil } : null;
 
   const geoData = {
     region: record.geoRegion,
@@ -170,6 +174,7 @@ router.get("/:uploadId/design", (req, res) => {
   });
 });
 
+// ─── AI ANALYZE — Full Architectural Report ────────────────────────────────
 router.post("/:uploadId/analyze", async (req, res) => {
   const { uploadId } = req.params;
   const record = uploadStore.get(uploadId);
@@ -181,82 +186,148 @@ router.post("/:uploadId/analyze", async (req, res) => {
 
   const template = generateDynamicTemplate(record.plotWidth, record.plotLength, record.plotStyle);
   const area = record.plotWidth * record.plotLength;
+  const areaM2 = (area * 0.0929).toFixed(1);
   const styleLabel = record.plotStyle.replace(/_/g, " ");
   const roomNames = template.rooms.slice(0, 8).map((r) => r.name).join(", ");
   const soil = SOIL_DATA[record.soilType];
 
   const soilContext = soil
-    ? `
-GEOTECHNICAL & SITE DATA:
-- Soil Type: ${soil.label}
-- Recommended Foundation: ${soil.foundation}
-- Foundation Depth: ${soil.depth}
-- Bearing Capacity: ${soil.bearing}
-- Cost Impact: ${soil.costImpact}
-- Key Warnings: ${soil.warnings.join("; ")}
-- Geographic Region: ${record.geoRegion}${record.geoState ? ` (${record.geoState})` : ""}
-- Climate Zone: ${record.climate}
-- GPS Coordinates: ${record.latitude != null ? `${record.latitude.toFixed(4)}°N, ${record.longitude?.toFixed(4)}°E` : "not provided"}`
-    : `
-SITE DATA:
-- Geographic Region: ${record.geoRegion}
-- Climate Zone: ${record.climate}`;
+    ? `GEOTECHNICAL DATA:
+- Soil: ${soil.label} | Foundation: ${soil.foundation} | Depth: ${soil.depth}
+- Bearing capacity: ${soil.bearing} | Cost impact: ${soil.costImpact}
+- Key warnings: ${soil.warnings.join("; ")}`
+    : `GEOTECHNICAL DATA: Standard soil conditions assumed`;
 
-  const prompt = `You are ArchAI — India's most intelligent home architect AI, trained on millions of Indian residential blueprints and geotechnical reports. Analyze the following plot and produce a comprehensive architectural report in VALID JSON only (no markdown, no text outside JSON).
+  const prompt = `You are ArchAI — India's most advanced AI Architect, equivalent to a PhD-qualified practitioner with expertise in architecture, structural engineering, MEP, Vastu, cost estimation, and building codes. Analyze this plot and produce a comprehensive architectural report as VALID JSON ONLY (no markdown, no text outside JSON).
 
 PLOT DETAILS:
-- Dimensions: ${record.plotWidth} × ${record.plotLength} ft (${area} sq ft)
-- Architecture Style: ${styleLabel}
-- Rooms in layout (${template.rooms.length} total): ${roomNames}${template.rooms.length > 8 ? " and more" : ""}
+- Dimensions: ${record.plotWidth} × ${record.plotLength} ft (${area} sq ft / ${areaM2} m²)
+- Style: ${styleLabel} | Rooms: ${template.rooms.length} (${roomNames}${template.rooms.length > 8 ? "…" : ""})
 - Plot category: ${template.plotSize}
+- Region: ${record.geoRegion}${record.geoState ? ` (${record.geoState})` : ""} | Climate: ${record.climate}
+- GPS: ${record.latitude != null ? `${record.latitude.toFixed(4)}°N, ${record.longitude?.toFixed(4)}°E` : "not provided"}
 ${soilContext}
 
-Use the soil type and climate data to give highly specific, actionable advice. The foundation recommendation must be tailored to the actual soil type above.
-
-Return ONLY this JSON structure:
+Return ONLY this exact JSON structure (all fields required, be specific and technical):
 {
-  "spaceScore": <integer 60-98, realistic for Indian homes of this size>,
-  "vastuScore": <integer 55-99, based on style and room placements>,
-  "lightScore": <integer 60-99, based on plot orientation and room layout>,
-  "plotSummary": "<2-3 sentences about this specific ${record.plotWidth}×${record.plotLength} ft plot in ${record.geoRegion} with ${soil?.label ?? "standard"} soil>",
+  "spaceScore": <integer 55-98, realistic for this plot size>,
+  "vastuScore": <integer 50-99, based on style and room placements>,
+  "lightScore": <integer 55-99, based on orientation and climate>,
+  "sustainabilityScore": <integer 40-95, based on climate-responsive design potential>,
+  "structuralScore": <integer 60-98, based on soil and plot geometry>,
+  "plotSummary": "<3-4 sentences — technical summary covering plot proportions, soil implications, climate context, and design opportunity for ${record.plotWidth}×${record.plotLength} ft in ${record.geoRegion}>",
   "insights": [
-    "<specific insight about space utilization for this exact plot size>",
-    "<insight about natural ventilation/light given ${record.climate} climate>",
-    "<insight about foundation/construction challenge for ${soil?.label ?? "the soil"} in this region>"
+    "<insight 1: space efficiency — specific room area ratios, circulation %, built-up vs open>",
+    "<insight 2: natural light & ventilation given ${record.climate} climate — orientation, window placement>",
+    "<insight 3: structural implication of ${soil?.label ?? "the soil"} on foundation and construction cost>",
+    "<insight 4: Vastu compliance — which rooms align, which need adjustment>",
+    "<insight 5: sustainability potential — passive strategies suited for ${record.climate} climate>"
   ],
+  "structuralReport": {
+    "recommendedSystem": "<structural system — RCC frame / load-bearing / steel frame with reason>",
+    "columnGrid": "<column spacing recommendation with dimensions e.g. '3.5m × 4.0m grid with 300×300mm columns'>",
+    "beamSizes": "<beam depth and width recommendation with IS 456 reference>",
+    "slabThickness": "<slab recommendation in mm with span rationale>",
+    "foundationDetail": "<very specific foundation type, depth, and why — referencing soil bearing capacity>",
+    "seismicDesign": "<IS 1893:2016 zone for this region, design recommendation>",
+    "steelGrade": "<recommended steel grade and concrete grade>",
+    "warnings": ["<structural warning 1 specific to this soil/region>", "<warning 2>"],
+    "engineerNote": "Structural drawings must be signed and sealed by a licensed Structural Engineer (RCC Designer) before submitting to local authority for building permit."
+  },
+  "mepReport": {
+    "electrical": {
+      "connectedLoad": "<estimated total connected load in kW for this home size>",
+      "serviceEntrance": "<1-phase or 3-phase recommendation with amperage>",
+      "circuits": ["<circuit 1: name, load, MCB rating>", "<circuit 2>", "<circuit 3>", "<circuit 4>"],
+      "solarPotential": "<kWp potential based on roof area, estimated units/day>",
+      "earthingType": "<pipe/plate earthing recommendation per IS 3043>"
+    },
+    "plumbing": {
+      "waterDemand": "<daily demand in litres based on IS 1172 for estimated occupancy>",
+      "storageTank": "<overhead tank capacity recommendation>",
+      "groundSump": "<underground sump size recommendation>",
+      "drainagePipe": "<soil pipe size and slope recommendation>",
+      "sanitationType": "<septic tank / STP recommendation based on plot size and region>"
+    },
+    "hvac": {
+      "coolingLoad": "<estimated AC requirement in Tons (TR) for this plot>",
+      "passiveStrategies": ["<strategy 1 for ${record.climate} climate>", "<strategy 2>", "<strategy 3>"],
+      "ventilationNote": "<natural ventilation potential and mechanical backup if needed>"
+    }
+  },
+  "codeCompliance": {
+    "coverageAllowed": "<typical plot coverage % allowed in ${record.geoRegion}>",
+    "estimatedCoverage": "<estimated coverage % for this layout>",
+    "farFsi": "<typical FAR/FSI for this region and plot category>",
+    "setbacks": "<front/side/rear setback requirements for this region>",
+    "heightLimit": "<recommended max height before lift/fire NOC is needed>",
+    "parkingRequired": "<number of car spaces required for this home size>",
+    "rainwaterHarvesting": "<mandatory or recommended based on plot area>",
+    "reraNote": "<RERA applicability note for this project scale>"
+  },
+  "boqSummary": {
+    "plotAreaSqFt": ${area},
+    "builtUpAreaSqFt": <estimate built-up area based on plot and style>,
+    "estimatedCostRange": "<e.g. ₹X lakh – ₹Y lakh for this plot in ${record.geoRegion}>",
+    "majorItems": [
+      { "item": "Cement (OPC 53)", "quantity": "<qty in bags>", "rate": "₹400/bag", "amount": "<₹ amount>" },
+      { "item": "Steel TMT Fe415", "quantity": "<qty in MT>", "rate": "₹62,000/MT", "amount": "<₹ amount>" },
+      { "item": "Brick / AAC Block", "quantity": "<qty>", "rate": "<rate>", "amount": "<₹ amount>" },
+      { "item": "Sand (M-Sand)", "quantity": "<qty in cft>", "rate": "₹38/cft", "amount": "<₹ amount>" },
+      { "item": "Aggregate 20mm", "quantity": "<qty in cft>", "rate": "₹30/cft", "amount": "<₹ amount>" },
+      { "item": "Electrical (wiring, DB, fittings)", "quantity": "Lump sum", "rate": "-", "amount": "<₹ amount>" },
+      { "item": "Plumbing & Sanitation", "quantity": "Lump sum", "rate": "-", "amount": "<₹ amount>" },
+      { "item": "Flooring (vitrified tile)", "quantity": "<sqft>", "rate": "₹85/sqft", "amount": "<₹ amount>" },
+      { "item": "Doors & Windows", "quantity": "<no. of units>", "rate": "-", "amount": "<₹ amount>" },
+      { "item": "Painting (interior + exterior)", "quantity": "<sqft>", "rate": "₹25/sqft", "amount": "<₹ amount>" }
+    ]
+  },
   "alternatives": [
     {
-      "name": "<short name for layout alternative 1>",
-      "description": "<2 sentences describing this alternative for this plot and soil type>",
-      "benefit": "<key advantage in 8 words or less>"
+      "name": "<layout alternative 1 name>",
+      "description": "<2 sentences describing this alternative for this exact ${record.plotWidth}×${record.plotLength} ft plot>",
+      "benefit": "<key advantage in 8 words or less>",
+      "vastuRating": "<Excellent/Good/Average>",
+      "costChange": "<e.g. +5% or -8% or Similar>"
     },
     {
-      "name": "<short name for layout alternative 2>",
-      "description": "<2 sentences describing this alternative for this plot and soil type>",
-      "benefit": "<key advantage in 8 words or less>"
+      "name": "<layout alternative 2 name>",
+      "description": "<2 sentences>",
+      "benefit": "<key advantage>",
+      "vastuRating": "<Excellent/Good/Average>",
+      "costChange": "<e.g. +10% or Similar>"
     },
     {
-      "name": "<short name for layout alternative 3>",
-      "description": "<2 sentences describing this alternative for this plot and soil type>",
-      "benefit": "<key advantage in 8 words or less>"
+      "name": "<layout alternative 3 name>",
+      "description": "<2 sentences>",
+      "benefit": "<key advantage>",
+      "vastuRating": "<Excellent/Good/Average>",
+      "costChange": "<e.g. -5% or Similar>"
     }
   ],
   "proTips": [
-    "<specific architect tip for this plot size and ${styleLabel} style>",
-    "<vastu or orientation tip for ${record.geoRegion} climate>",
-    "<CRITICAL: foundation tip specific to ${soil?.label ?? "the soil type"} — be very specific>",
-    "<space-saving or efficiency tip for this exact ${record.plotWidth}×${record.plotLength} layout>",
-    "<cost optimization tip in INR, factoring in ${soil?.costImpact ?? "standard costs"}>"
+    "<tip 1: specific architectural tip for ${record.plotWidth}×${record.plotLength} ft ${styleLabel} — with a specific measurement or ratio>",
+    "<tip 2: Vastu + orientation tip for ${record.geoRegion} — mention compass direction and room>",
+    "<tip 3: CRITICAL foundation tip for ${soil?.label ?? "this soil"} — exact specification for contractor>",
+    "<tip 4: MEP planning tip — hide conduits/pipes, DB location, main valve location>",
+    "<tip 5: material selection tip for ${record.climate} climate — with INR cost comparison>",
+    "<tip 6: cost optimization — where to spend more and where to save, specific to this project>"
   ],
-  "vastuNotes": "<specific vastu recommendation for this plot in ${record.geoRegion}, mentioning direction, room placement>",
-  "materialRec": "<specific material recommendation for ${styleLabel} style in ${record.climate} climate, with cost context in INR>",
-  "foundationNote": "<one specific sentence about the foundation decision for ${soil?.label ?? "this soil"} — what to tell the contractor>"
+  "vastuNotes": "<comprehensive Vastu analysis — which directions align, which rooms to adjust, main entrance direction, kitchen placement, master bedroom placement — all for this specific ${record.plotWidth}×${record.plotLength} ft layout>",
+  "materialRec": "<complete material specification: structural system, masonry type, flooring, roofing, doors/windows — with grade and INR cost per unit for ${record.climate} climate in ${record.geoRegion}>",
+  "foundationNote": "<one precise sentence for the contractor: exactly what foundation type, depth, concrete grade, and key precaution for ${soil?.label ?? "this soil"} in ${record.geoRegion}>",
+  "sustainabilityTips": [
+    "<sustainability tip 1: passive cooling/heating strategy for ${record.climate}>",
+    "<tip 2: water conservation — rainwater harvesting sizing for this roof area>",
+    "<tip 3: solar PV potential and cost-benefit for ${record.geoRegion}>",
+    "<tip 4: green material recommendation with environmental benefit>"
+  ]
 }`;
 
   try {
     const completion = await openai.chat.completions.create({
-      model: "gpt-5.2",
-      max_completion_tokens: 2048,
+      model: "gpt-4o",
+      max_completion_tokens: 4096,
       messages: [{ role: "user", content: prompt }],
       stream: false,
     });
@@ -267,49 +338,445 @@ Return ONLY this JSON structure:
       const jsonMatch = rawText.match(/\{[\s\S]*\}/);
       analysis = JSON.parse(jsonMatch ? jsonMatch[0] : rawText);
     } catch {
-      analysis = {
-        spaceScore: 78,
-        vastuScore: 72,
-        lightScore: 80,
-        plotSummary: `Your ${record.plotWidth}×${record.plotLength} ft plot in ${record.geoRegion} offers excellent potential for a ${styleLabel} home. ${soil ? `The ${soil.label} requires ${soil.foundation} which is well-established practice in this region.` : "Smart space planning will maximize every square foot."}`,
-        insights: [
-          "The plot dimensions allow for a balanced layout with good room proportions.",
-          `In ${record.climate} climate, orient the building for cross-ventilation and shade from the west.`,
-          soil ? `${soil.label}: ${soil.warnings[0] ?? "Plan foundations carefully."}` : "Consider a geotechnical survey before finalizing foundation design.",
-        ],
-        alternatives: [
-          { name: "Open-Plan Living", description: "Merge living, dining, and kitchen into one grand space. Great for modern families who love entertaining.", benefit: "30% more perceived space" },
-          { name: "Courtyard Centre", description: "Add a central open courtyard for natural cross-ventilation. Traditional and practical for Indian climate.", benefit: "Natural cooling all year" },
-          { name: "Double-Storey Split", description: "Social spaces on ground floor, private bedrooms above. Maximizes land use and provides privacy.", benefit: "Double the usable area" },
-        ],
-        proTips: [
-          "Orient the master bedroom to the south-west for Vastu compliance.",
-          `In ${record.climate} climate, use 9-inch walls on west side to block afternoon heat.`,
-          soil ? `Foundation: ${soil.foundation} — confirm with a licensed structural engineer.` : "Get a soil test done before foundation work starts.",
-          "Add a 4-ft wide verandah on the south side for shaded outdoor living.",
-          `AAC blocks save 25-30% on construction costs — well-suited to ${record.climate} climate.`,
-        ],
-        vastuNotes: "Place the kitchen in the south-east (Agni corner) and the prayer room in the north-east (Ishaan corner) for optimal Vastu compliance.",
-        materialRec: `AAC blocks at ₹55-65/block are ideal for ${record.climate} climates — lighter, better insulated, and faster to build.`,
-        foundationNote: soil ? `Tell your contractor: ${soil.foundation} at ${soil.depth}. Do not compromise on this for ${soil.label}.` : "Engage a licensed structural engineer for foundation design.",
-      };
+      analysis = buildFallbackAnalysis(record, template, soil, area, styleLabel);
     }
 
-    res.json({
-      uploadId,
-      analysis,
-      template: {
-        name: template.name,
-        style: template.style,
-        plotWidth: record.plotWidth,
-        plotLength: record.plotLength,
-        rooms: template.rooms.length,
-      },
-    });
+    res.json({ uploadId, analysis, template: { name: template.name, style: template.style, plotWidth: record.plotWidth, plotLength: record.plotLength, rooms: template.rooms.length } });
   } catch (err) {
     console.error("Analyze error:", err);
     res.status(500).json({ error: "Analysis failed" });
   }
 });
+
+// ─── BOQ GENERATOR ─────────────────────────────────────────────────────────
+router.post("/:uploadId/boq", async (req, res) => {
+  const { uploadId } = req.params;
+  const record = uploadStore.get(uploadId);
+
+  if (!record) {
+    res.status(404).json({ error: "NOT_FOUND" });
+    return;
+  }
+
+  const template = generateDynamicTemplate(record.plotWidth, record.plotLength, record.plotStyle);
+  const area = record.plotWidth * record.plotLength;
+  const soil = SOIL_DATA[record.soilType];
+
+  const prompt = `You are ArchAI — India's expert quantity surveyor and cost estimator. Generate a detailed Bill of Quantities (BOQ) for this residential project.
+
+PROJECT:
+- Plot: ${record.plotWidth}×${record.plotLength} ft (${area} sqft) | Style: ${record.plotStyle.replace(/_/g, " ")}
+- Region: ${record.geoRegion}${record.geoState ? ` (${record.geoState})` : ""} | Climate: ${record.climate}
+- Soil: ${soil?.label ?? "Standard soil"} | Foundation: ${soil?.foundation ?? "Isolated footing"}
+- Rooms: ${template.rooms.length} (${template.rooms.map(r => r.name).join(", ")})
+- Estimated built-up area: ${Math.round(area * 0.7)} sqft (assuming 70% coverage)
+
+Return ONLY valid JSON — a complete BOQ with accurate 2024 Indian market rates:
+{
+  "projectSummary": {
+    "plotArea": "${area} sqft",
+    "builtUpArea": "<estimate sqft>",
+    "numberOfFloors": "<estimate based on plot and style>",
+    "constructionGrade": "<Economy / Standard / Premium based on style>",
+    "regionCostFactor": "<low/medium/high with note>",
+    "estimatedDuration": "<construction timeline in months>"
+  },
+  "sections": [
+    {
+      "section": "A — Earthwork & Foundation",
+      "items": [
+        { "sno": "A1", "description": "Site clearing and grubbing", "unit": "sqft", "qty": <qty>, "rate": "<₹/unit>", "amount": "<₹>" },
+        { "sno": "A2", "description": "Excavation for foundation (manual + machine)", "unit": "cum", "qty": <qty>, "rate": "<₹/cum>", "amount": "<₹>" },
+        { "sno": "A3", "description": "Anti-termite treatment (pre-construction, IS 6313)", "unit": "sqft", "qty": <qty>, "rate": "<₹/sqft>", "amount": "<₹>" },
+        { "sno": "A4", "description": "${soil?.foundation ?? 'Isolated RCC footing'}", "unit": "cum", "qty": <qty>, "rate": "<₹/cum>", "amount": "<₹>" },
+        { "sno": "A5", "description": "PCC M10 lean concrete below footing (75mm)", "unit": "cum", "qty": <qty>, "rate": "<₹/cum>", "amount": "<₹>" },
+        { "sno": "A6", "description": "Backfilling with murrum/sand (compacted layers)", "unit": "cum", "qty": <qty>, "rate": "<₹/cum>", "amount": "<₹>" }
+      ]
+    },
+    {
+      "section": "B — RCC Structure",
+      "items": [
+        { "sno": "B1", "description": "RCC columns M20 with Fe415 TMT bars", "unit": "cum", "qty": <qty>, "rate": "<₹/cum>", "amount": "<₹>" },
+        { "sno": "B2", "description": "RCC beams M20 with Fe415 TMT bars", "unit": "cum", "qty": <qty>, "rate": "<₹/cum>", "amount": "<₹>" },
+        { "sno": "B3", "description": "RCC slab 125mm M20 with Fe415 TMT bars", "unit": "sqft", "qty": <qty>, "rate": "<₹/sqft>", "amount": "<₹>" },
+        { "sno": "B4", "description": "Lintel beams over openings", "unit": "cum", "qty": <qty>, "rate": "<₹/cum>", "amount": "<₹>" },
+        { "sno": "B5", "description": "Staircase RCC M20 with MS railing", "unit": "LS", "qty": 1, "rate": "-", "amount": "<₹>" }
+      ]
+    },
+    {
+      "section": "C — Masonry",
+      "items": [
+        { "sno": "C1", "description": "External walls 230mm fly-ash brick CM 1:6", "unit": "sqft", "qty": <qty>, "rate": "<₹/sqft>", "amount": "<₹>" },
+        { "sno": "C2", "description": "Internal walls 115mm AAC block CM 1:6", "unit": "sqft", "qty": <qty>, "rate": "<₹/sqft>", "amount": "<₹>" },
+        { "sno": "C3", "description": "DPC (Damp Proof Course) 40mm CM 1:2 + bitumen", "unit": "sqft", "qty": <qty>, "rate": "<₹/sqft>", "amount": "<₹>" }
+      ]
+    },
+    {
+      "section": "D — Plastering & Finishes",
+      "items": [
+        { "sno": "D1", "description": "Internal plaster 12mm CM 1:6 + POP putty", "unit": "sqft", "qty": <qty>, "rate": "<₹/sqft>", "amount": "<₹>" },
+        { "sno": "D2", "description": "External plaster 15mm CM 1:5 + waterproof coat", "unit": "sqft", "qty": <qty>, "rate": "<₹/sqft>", "amount": "<₹>" },
+        { "sno": "D3", "description": "Ceiling POP false ceiling in living & master bedroom", "unit": "sqft", "qty": <qty>, "rate": "<₹/sqft>", "amount": "<₹>" }
+      ]
+    },
+    {
+      "section": "E — Waterproofing",
+      "items": [
+        { "sno": "E1", "description": "Terrace waterproofing — APP membrane + brick bat coba screed", "unit": "sqft", "qty": <qty>, "rate": "<₹/sqft>", "amount": "<₹>" },
+        { "sno": "E2", "description": "Bathroom waterproofing — 2-coat polyurethane (floor + 200mm walls)", "unit": "sqft", "qty": <qty>, "rate": "<₹/sqft>", "amount": "<₹>" },
+        { "sno": "E3", "description": "External wall silane-siloxane sealer (2 coats)", "unit": "sqft", "qty": <qty>, "rate": "<₹/sqft>", "amount": "<₹>" }
+      ]
+    },
+    {
+      "section": "F — Flooring",
+      "items": [
+        { "sno": "F1", "description": "Vitrified tile 800×800mm (living, dining, bedrooms)", "unit": "sqft", "qty": <qty>, "rate": "<₹/sqft>", "amount": "<₹>" },
+        { "sno": "F2", "description": "Anti-skid ceramic tile — bathrooms", "unit": "sqft", "qty": <qty>, "rate": "<₹/sqft>", "amount": "<₹>" },
+        { "sno": "F3", "description": "Kota stone — verandah, staircase, utility", "unit": "sqft", "qty": <qty>, "rate": "<₹/sqft>", "amount": "<₹>" },
+        { "sno": "F4", "description": "Granite countertop — kitchen (25mm polished)", "unit": "sqft", "qty": <qty>, "rate": "<₹/sqft>", "amount": "<₹>" }
+      ]
+    },
+    {
+      "section": "G — Doors & Windows",
+      "items": [
+        { "sno": "G1", "description": "Main entrance door — teak frame, flush panel", "unit": "nos", "qty": 1, "rate": "<₹/unit>", "amount": "<₹>" },
+        { "sno": "G2", "description": "Internal bedroom/kitchen doors — sal frame, flush", "unit": "nos", "qty": <qty>, "rate": "<₹/unit>", "amount": "<₹>" },
+        { "sno": "G3", "description": "Bathroom doors — WPC/UPVC frame, PVC shutter", "unit": "nos", "qty": <qty>, "rate": "<₹/unit>", "amount": "<₹>" },
+        { "sno": "G4", "description": "Windows — powder-coated aluminium sliding with MS grille", "unit": "sqft", "qty": <qty>, "rate": "<₹/sqft>", "amount": "<₹>" }
+      ]
+    },
+    {
+      "section": "H — Painting",
+      "items": [
+        { "sno": "H1", "description": "Interior walls — putty 2 coats + primer + 2 coats emulsion", "unit": "sqft", "qty": <qty>, "rate": "<₹/sqft>", "amount": "<₹>" },
+        { "sno": "H2", "description": "Exterior walls — primer + 2 coats weather-shield acrylic", "unit": "sqft", "qty": <qty>, "rate": "<₹/sqft>", "amount": "<₹>" },
+        { "sno": "H3", "description": "Ceiling — 2 coats white emulsion", "unit": "sqft", "qty": <qty>, "rate": "<₹/sqft>", "amount": "<₹>" },
+        { "sno": "H4", "description": "Wood polish — doors, frames (melamine finish)", "unit": "sqft", "qty": <qty>, "rate": "<₹/sqft>", "amount": "<₹>" }
+      ]
+    },
+    {
+      "section": "I — Electrical",
+      "items": [
+        { "sno": "I1", "description": "Main distribution board (MCB+RCCB), wiring, conduit", "unit": "LS", "qty": 1, "rate": "-", "amount": "<₹>" },
+        { "sno": "I2", "description": "Switches, sockets, MCBs (Legrand/Havells)", "unit": "LS", "qty": 1, "rate": "-", "amount": "<₹>" },
+        { "sno": "I3", "description": "Light fittings — LED downlights + fans", "unit": "LS", "qty": 1, "rate": "-", "amount": "<₹>" },
+        { "sno": "I4", "description": "External lighting + security lights", "unit": "LS", "qty": 1, "rate": "-", "amount": "<₹>" }
+      ]
+    },
+    {
+      "section": "J — Plumbing & Sanitation",
+      "items": [
+        { "sno": "J1", "description": "CPVC hot + cold water supply piping", "unit": "LS", "qty": 1, "rate": "-", "amount": "<₹>" },
+        { "sno": "J2", "description": "PVC drainage and soil piping", "unit": "LS", "qty": 1, "rate": "-", "amount": "<₹>" },
+        { "sno": "J3", "description": "Sanitary ware — WCs, washbasins, shower trays", "unit": "LS", "qty": 1, "rate": "-", "amount": "<₹>" },
+        { "sno": "J4", "description": "Overhead HDPE water tank (1000–2000L)", "unit": "nos", "qty": 1, "rate": "<₹>", "amount": "<₹>" },
+        { "sno": "J5", "description": "Underground sump + motor pump set", "unit": "LS", "qty": 1, "rate": "-", "amount": "<₹>" },
+        { "sno": "J6", "description": "Septic tank / STP as per local bylaws", "unit": "LS", "qty": 1, "rate": "-", "amount": "<₹>" }
+      ]
+    },
+    {
+      "section": "K — External Works",
+      "items": [
+        { "sno": "K1", "description": "Compound wall — 230mm brick, plastered both sides", "unit": "sqft", "qty": <qty>, "rate": "<₹/sqft>", "amount": "<₹>" },
+        { "sno": "K2", "description": "Main gate — MS fabricated (or sliding)", "unit": "nos", "qty": 1, "rate": "<₹>", "amount": "<₹>" },
+        { "sno": "K3", "description": "Paving/driveway — interlocking pavers or concrete", "unit": "sqft", "qty": <qty>, "rate": "<₹/sqft>", "amount": "<₹>" },
+        { "sno": "K4", "description": "Rainwater harvesting pit/tank (as per BBMP/local bylaws)", "unit": "LS", "qty": 1, "rate": "-", "amount": "<₹>" }
+      ]
+    }
+  ],
+  "costSummary": {
+    "subTotals": [
+      { "section": "A — Earthwork & Foundation", "amount": "<₹>" },
+      { "section": "B — RCC Structure", "amount": "<₹>" },
+      { "section": "C — Masonry", "amount": "<₹>" },
+      { "section": "D — Plastering & Finishes", "amount": "<₹>" },
+      { "section": "E — Waterproofing", "amount": "<₹>" },
+      { "section": "F — Flooring", "amount": "<₹>" },
+      { "section": "G — Doors & Windows", "amount": "<₹>" },
+      { "section": "H — Painting", "amount": "<₹>" },
+      { "section": "I — Electrical", "amount": "<₹>" },
+      { "section": "J — Plumbing & Sanitation", "amount": "<₹>" },
+      { "section": "K — External Works", "amount": "<₹>" }
+    ],
+    "totalDirectCost": "<₹ sum of all sections>",
+    "contingency5pct": "<₹ 5% of direct cost>",
+    "architectFees3pct": "<₹ 3% of direct cost>",
+    "grandTotal": "<₹ final project cost>",
+    "costPerSqFt": "<₹/sqft of built-up area>",
+    "note": "<one sentence note about cost accuracy — market variation, soil conditions, finish grade>"
+  },
+  "optimizationTips": [
+    "<cost saving tip 1 — where to use standard spec without compromising quality>",
+    "<tip 2 — material substitution with same or better performance and lower cost>",
+    "<tip 3 — construction sequence tip to reduce labour cost or time>",
+    "<tip 4 — DIY vs contractor recommendation for specific items>"
+  ]
+}`;
+
+  try {
+    const completion = await openai.chat.completions.create({
+      model: "gpt-4o",
+      max_completion_tokens: 4096,
+      messages: [{ role: "user", content: prompt }],
+      stream: false,
+    });
+
+    const rawText = completion.choices[0]?.message?.content || "{}";
+    let boq: Record<string, unknown>;
+    try {
+      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+      boq = JSON.parse(jsonMatch ? jsonMatch[0] : rawText);
+    } catch {
+      boq = { error: "BOQ generation failed — please retry" };
+    }
+
+    res.json({ uploadId, boq });
+  } catch (err) {
+    console.error("BOQ error:", err);
+    res.status(500).json({ error: "BOQ generation failed" });
+  }
+});
+
+// ─── STRUCTURAL REPORT ─────────────────────────────────────────────────────
+router.post("/:uploadId/structural", async (req, res) => {
+  const { uploadId } = req.params;
+  const record = uploadStore.get(uploadId);
+
+  if (!record) {
+    res.status(404).json({ error: "NOT_FOUND" });
+    return;
+  }
+
+  const template = generateDynamicTemplate(record.plotWidth, record.plotLength, record.plotStyle);
+  const area = record.plotWidth * record.plotLength;
+  const soil = SOIL_DATA[record.soilType];
+
+  const prompt = `You are ArchAI — India's expert AI Structural Engineer. Generate a detailed structural design guidance report for this residential project. Reference IS codes throughout. Return VALID JSON only.
+
+PROJECT:
+- Plot: ${record.plotWidth}×${record.plotLength} ft (${area} sqft) | Style: ${record.plotStyle}
+- Region: ${record.geoRegion} | Climate: ${record.climate}
+- Soil: ${soil?.label ?? "Standard"} | Foundation: ${soil?.foundation ?? "Isolated footing"} | Bearing: ${soil?.bearing ?? "Standard"}
+- Soil warnings: ${soil?.warnings.join("; ") ?? "None"}
+
+Return this JSON:
+{
+  "systemRecommendation": {
+    "structuralSystem": "<RCC frame / load-bearing / hybrid — with reason>",
+    "concreteGrade": "<M20/M25/M30 — with justification>",
+    "steelGrade": "<Fe415/Fe500/Fe500D — with IS 1786 reference>",
+    "coverRequirement": "<nominal cover in mm — IS 456 exposure class for this region>"
+  },
+  "foundationDesign": {
+    "type": "<foundation type>",
+    "depth": "<depth in ft/m>",
+    "size": "<approximate footing size for this plot>",
+    "concreteGrade": "<M20/M25>",
+    "reinforcement": "<bar size and spacing>",
+    "pccBlinding": "M10 PCC 75mm below footing — mandatory",
+    "soilImprovement": "<if required — lime stabilization / sand replacement / etc.>",
+    "specialPrecaution": "<specific to ${soil?.label ?? 'this soil'}>",
+    "isCode": "IS 1904:1986 + ${record.soilType === 'black_cotton' ? 'IS 2911 (Under-reamed piles)' : 'IS 1080:1985'}"
+  },
+  "columnDesign": {
+    "gridSpacing": "<recommended column spacing in metres>",
+    "sizeGPlus0": "<column size for ground floor — e.g. 230×300 mm>",
+    "sizeGPlus1": "<column size if going G+1 — e.g. 300×400 mm>",
+    "sizeGPlus2": "<column size if going G+2>",
+    "mainReinforcement": "<bar count and dia — e.g. 4-16mm + 2-12mm>",
+    "ties": "<tie bar and spacing per IS 13920 — e.g. 8mm @ 150mm c/c>",
+    "lapsplice": "<lap splice length — 50D recommended seismic>",
+    "isCode": "IS 456:2000 Cl. 26.5.3 + IS 13920:2016"
+  },
+  "beamDesign": {
+    "mainBeamSpan": "<typical beam span from column grid>",
+    "mainBeamSize": "<depth × width in mm>",
+    "secondaryBeamSize": "<depth × width in mm>",
+    "topReinforcement": "<over support — bar dia and count>",
+    "bottomReinforcement": "<midspan — bar dia and count>",
+    "stirrups": "<dia and spacing — dense zone vs normal zone per IS 13920>",
+    "bendingMoment": "<estimated BM for typical beam — kNm>",
+    "shearForce": "<estimated SF at support — kN>",
+    "isCode": "IS 456:2000 Cl. 22 + IS 13920:2016 Cl. 6"
+  },
+  "slabDesign": {
+    "type": "<one-way / two-way based on aspect ratio>",
+    "thickness": "<slab thickness in mm>",
+    "mainBars": "<dia and spacing>",
+    "distributionBars": "<dia and spacing>",
+    "coverProvided": "<clear cover in mm>",
+    "cantileverCheck": "<if balcony/chajja — thickness and reinforcement>",
+    "isCode": "IS 456:2000 Cl. 24 (Deflection control)"
+  },
+  "seismicDesign": {
+    "zone": "<seismic zone for ${record.geoRegion} per IS 1893:2016>",
+    "zFactor": "<Z value>",
+    "importanceFactor": "<I = 1.0 for residential>",
+    "responseFactor": "<R = 5 for SMRF>",
+    "designPhilosophy": "<strong column - weak beam principle>",
+    "ductileDetailingRequired": "<Yes/No based on zone>",
+    "shearWallRequired": "<Yes/No based on height and zone>",
+    "isCode": "IS 1893:2016 + IS 13920:2016"
+  },
+  "windDesign": {
+    "basicWindSpeed": "<Vb for this region in m/s per IS 875 Part 3>",
+    "designWindPressure": "<pz in kN/m²>",
+    "criticalElements": "<elements most affected — parapet, roof slab, cantilever>",
+    "isCode": "IS 875 Part 3:2015"
+  },
+  "loadCalculations": {
+    "deadLoadSlab": "<kN/m² — slab self weight + finishes + waterproofing>",
+    "liveLoadFloor": "<kN/m² per IS 875 Part 2 for residential>",
+    "liveLoadRoof": "<kN/m²>",
+    "totalLoadOnTypicalColumn": "<kN estimate for this plot>",
+    "safetyFactor": "Load factors: 1.5 DL + 1.5 LL (IS 456 Cl. 18)"
+  },
+  "constructionQualityChecks": [
+    { "stage": "<stage name>", "check": "<what to verify>", "tolerance": "<acceptable deviation>" },
+    { "stage": "<stage name>", "check": "<what to verify>", "tolerance": "<acceptable deviation>" },
+    { "stage": "<stage name>", "check": "<what to verify>", "tolerance": "<acceptable deviation>" },
+    { "stage": "<stage name>", "check": "<what to verify>", "tolerance": "<acceptable deviation>" },
+    { "stage": "<stage name>", "check": "<what to verify>", "tolerance": "<acceptable deviation>" }
+  ],
+  "warnings": [
+    "<critical warning 1 — soil/foundation specific>",
+    "<warning 2 — seismic zone specific>",
+    "<warning 3 — material quality>",
+    "<warning 4 — construction supervision>"
+  ],
+  "disclaimer": "This structural report is for advisory and preliminary design guidance only. All structural drawings must be prepared and certified by a licensed Structural Engineer (RCC Designer) registered with the State Architects/Engineers Council. Municipal building permits require professionally certified structural drawings."
+}`;
+
+  try {
+    const completion = await openai.chat.completions.create({
+      model: "gpt-4o",
+      max_completion_tokens: 3000,
+      messages: [{ role: "user", content: prompt }],
+      stream: false,
+    });
+
+    const rawText = completion.choices[0]?.message?.content || "{}";
+    let structural: Record<string, unknown>;
+    try {
+      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+      structural = JSON.parse(jsonMatch ? jsonMatch[0] : rawText);
+    } catch {
+      structural = { error: "Structural report generation failed — please retry" };
+    }
+
+    res.json({ uploadId, structural });
+  } catch (err) {
+    console.error("Structural error:", err);
+    res.status(500).json({ error: "Structural report failed" });
+  }
+});
+
+// ─── FALLBACK ANALYSIS ─────────────────────────────────────────────────────
+function buildFallbackAnalysis(
+  record: { plotWidth: number; plotLength: number; plotStyle: string; geoRegion: string; climate: string; soilType: string },
+  template: { rooms: { name: string }[] },
+  soil: { label: string; foundation: string; depth: string; bearing: string; warnings: string[]; costImpact: string } | undefined,
+  area: number,
+  styleLabel: string,
+): Record<string, unknown> {
+  return {
+    spaceScore: 78,
+    vastuScore: 72,
+    lightScore: 80,
+    sustainabilityScore: 70,
+    structuralScore: 82,
+    plotSummary: `Your ${record.plotWidth}×${record.plotLength} ft plot in ${record.geoRegion} offers excellent potential for a ${styleLabel} home with ${template.rooms.length} rooms. ${soil ? `The ${soil.label} will require ${soil.foundation}, which adds ${soil.costImpact} to standard costs.` : ""} The ${record.climate} climate calls for careful orientation and passive design strategies.`,
+    insights: [
+      `${area} sqft plot provides ${Math.round(area * 0.65)} sqft net built-up area after setbacks — efficient planning is key.`,
+      `${record.climate} climate: orient longest axis E-W, add chajjas on south windows, avoid west glazing.`,
+      soil ? `${soil.label}: ${soil.warnings[0] ?? "Engage a geotechnical engineer before finalising foundations."}` : "Conduct soil test before finalising foundation design.",
+      "Vastu-optimal entrance from North or East; kitchen in South-East (Agni corner); master bedroom in South-West.",
+      "Passive cooling potential: add 4-ft verandah on south, central courtyard for stack ventilation.",
+    ],
+    structuralReport: {
+      recommendedSystem: "RCC Frame with M20 concrete and Fe415 TMT steel",
+      columnGrid: "3.5m × 4.0m grid with 230×300mm columns (G+1)",
+      beamSizes: "Main beam 230×450mm; secondary 230×300mm",
+      slabThickness: "125mm two-way slab for typical bays",
+      foundationDetail: soil ? `${soil.foundation} at ${soil.depth} — mandatory for ${soil.label}` : "Isolated RCC footing at 4ft depth",
+      seismicDesign: `IS 1893:2016 — ductile detailing per IS 13920 for ${record.geoRegion}`,
+      steelGrade: "Fe415 (IS 1786) for all reinforcement",
+      warnings: soil?.warnings.slice(0, 2) ?? ["Engage structural engineer before commencing foundation work"],
+      engineerNote: "Structural drawings must be signed by a licensed Structural Engineer before municipal approval.",
+    },
+    mepReport: {
+      electrical: {
+        connectedLoad: `${Math.round(template.rooms.length * 1.2)} kW estimated total`,
+        serviceEntrance: template.rooms.length > 6 ? "3-phase 63A supply" : "1-phase 40A supply",
+        circuits: ["Lighting: 6A MCB per floor", "Power: 16A MCB per room group", "Kitchen: 20A dedicated", "AC: 25A RCBO per unit"],
+        solarPotential: `${Math.round(record.plotWidth * record.plotLength * 0.01)} kWp — estimated ${Math.round(record.plotWidth * record.plotLength * 0.04)} units/day`,
+        earthingType: "Pipe earthing per IS 3043, < 5Ω resistance",
+      },
+      plumbing: {
+        waterDemand: `${template.rooms.length * 135 * 4} litres/day (IS 1172 estimate)`,
+        storageTank: `${Math.round(template.rooms.length * 2 * 500)}L overhead HDPE tank`,
+        groundSump: `${Math.round(area * 0.3)} litre underground sump`,
+        drainagePipe: "100mm PVC soil pipe, 1:40 slope; 50mm branch drains",
+        sanitationType: area > 2000 ? "STP recommended" : "Septic tank + soak pit per IS 2470",
+      },
+      hvac: {
+        coolingLoad: `${Math.round(area * 0.65 / 140)} TR total AC requirement`,
+        passiveStrategies: ["Orient longest axis E-W to minimize east/west solar gain", "Add 4ft chajja on south-facing windows", "Use 230mm brick external walls for thermal mass"],
+        ventilationNote: "Cross-ventilation possible with N-S windows; mechanical exhaust in bathrooms and kitchen.",
+      },
+    },
+    codeCompliance: {
+      coverageAllowed: "60% ground coverage typical for this region",
+      estimatedCoverage: `${Math.round((area * 0.6) / area * 100)}% — within limits`,
+      farFsi: "FAR 1.5–2.0 typical for residential zone",
+      setbacks: "Front: 2m min; Side: 1m min; Rear: 1.5m min (verify with local authority)",
+      heightLimit: "G+1 (6m) without lift; G+3 (11m) requires fire NOC",
+      parkingRequired: "1 ECS (2.5×5.5m) per residential unit",
+      rainwaterHarvesting: area > 200 ? "Mandatory — provide recharge pit or tank" : "Recommended",
+      reraNote: area > 500 ? "RERA registration required if selling/renting multiple units" : "Not applicable for single unit",
+    },
+    boqSummary: {
+      plotAreaSqFt: area,
+      builtUpAreaSqFt: Math.round(area * 0.65),
+      estimatedCostRange: `₹${Math.round(area * 0.65 * 1500 / 100000)} lakh – ₹${Math.round(area * 0.65 * 2000 / 100000)} lakh`,
+      majorItems: [
+        { item: "Cement OPC 53", quantity: `${Math.round(area * 0.4)} bags`, rate: "₹400/bag", amount: `₹${Math.round(area * 0.4 * 400).toLocaleString("en-IN")}` },
+        { item: "Steel TMT Fe415", quantity: `${(area * 0.0025).toFixed(1)} MT`, rate: "₹62,000/MT", amount: `₹${Math.round(area * 0.0025 * 62000).toLocaleString("en-IN")}` },
+        { item: "Brick / AAC Block", quantity: `${Math.round(area * 9)} nos`, rate: "₹8/nos", amount: `₹${Math.round(area * 9 * 8).toLocaleString("en-IN")}` },
+        { item: "Sand (M-Sand)", quantity: `${Math.round(area * 0.5)} cft`, rate: "₹38/cft", amount: `₹${Math.round(area * 0.5 * 38).toLocaleString("en-IN")}` },
+        { item: "Aggregate 20mm", quantity: `${Math.round(area * 0.4)} cft`, rate: "₹30/cft", amount: `₹${Math.round(area * 0.4 * 30).toLocaleString("en-IN")}` },
+        { item: "Electrical", quantity: "Lump sum", rate: "-", amount: `₹${Math.round(area * 65 * 0.65).toLocaleString("en-IN")}` },
+        { item: "Plumbing & Sanitation", quantity: "Lump sum", rate: "-", amount: `₹${Math.round(area * 50 * 0.65).toLocaleString("en-IN")}` },
+        { item: "Flooring (vitrified)", quantity: `${Math.round(area * 0.55)} sqft`, rate: "₹85/sqft", amount: `₹${Math.round(area * 0.55 * 85).toLocaleString("en-IN")}` },
+        { item: "Doors & Windows", quantity: `${Math.round(template.rooms.length * 1.5)} units`, rate: "-", amount: `₹${Math.round(template.rooms.length * 1.5 * 15000).toLocaleString("en-IN")}` },
+        { item: "Painting", quantity: `${Math.round(area * 0.65 * 2.5)} sqft`, rate: "₹25/sqft", amount: `₹${Math.round(area * 0.65 * 2.5 * 25).toLocaleString("en-IN")}` },
+      ],
+    },
+    alternatives: [
+      { name: "Open-Plan Living", description: `Merge living, dining, and kitchen into one grand 28–35 sqft zone. Perfect for the ${record.plotWidth}ft frontage — creates visual width and allows social family interaction.`, benefit: "30% more perceived space", vastuRating: "Good", costChange: "Similar" },
+      { name: "Central Courtyard", description: "Add a 10×10 ft open-to-sky central courtyard for natural cross-ventilation and light. Traditional and highly effective for Indian climate.", benefit: "Natural cooling all year", vastuRating: "Excellent", costChange: "+8%" },
+      { name: "Double-Storey Optimized", description: "Social spaces ground floor, all bedrooms first floor — maximizes privacy. Reduces footprint by 40% and allows larger garden.", benefit: "More green space", vastuRating: "Good", costChange: "+12%" },
+    ],
+    proTips: [
+      `For ${record.plotWidth}ft frontage, keep the entrance on the shorter side and run rooms lengthwise for better proportions (ideal room width: ${Math.round(record.plotWidth * 0.4)}–${Math.round(record.plotWidth * 0.55)} ft).`,
+      `Orient main living room and master bedroom windows to face East for morning sun — avoid west glazing in ${record.climate} climate.`,
+      soil ? `Foundation: Tell your contractor — ${soil.foundation} at ${soil.depth}. Use ${soil.bearing} bearing capacity for footing design. ${soil.warnings[0] ?? ""}` : "Conduct plate load test before finalising footing size.",
+      "Run all electrical conduits and plumbing rough-in BEFORE plastering — saves 40% rework cost. Mark DB location near entrance.",
+      `AAC blocks for internal walls (₹55/block) save 20% vs red brick and reduce dead load by 30% — ideal for ${record.climate} climate.`,
+      "Spend on: Foundation (no compromise), waterproofing (APP membrane), and electrical MCBs (Havells/Legrand). Save on: ceiling finish, internal paint brand, tap fittings.",
+    ],
+    vastuNotes: `For this ${record.plotWidth}×${record.plotLength} ft plot in ${record.geoRegion}: Main entrance preferred on North, East, or NE side. Kitchen strictly in SE (Agni corner) with stove on east wall and sink on north wall. Master bedroom in SW (maximum stability and sleep quality). Puja/prayer room in NE corner of ground floor. Staircase on South or SW side with clockwise ascent. Keep centre of home (Brahmasthan) open — avoid columns or toilets at the exact centre. Underground sump in NE; overhead tank in SW or West.`,
+    materialRec: `For ${record.climate} climate: Structure — M20 RCC with Fe415 TMT. Walls — 230mm fly-ash brick (exterior) + 115mm AAC block (interior, ₹55/block). Roof — 125mm RCC flat slab + APP waterproofing membrane + brick bat coba screed. Flooring — 800×800mm vitrified tile (₹85–150/sqft). Windows — powder-coated aluminium sliding (₹450–550/sqft) with MS grille. External paint — Berger WeatherCoat or Asian WeatherProof (2 coats, ₹180/litre).`,
+    foundationNote: soil
+      ? `Contractor instruction: Construct ${soil.foundation} to a depth of ${soil.depth} in ${soil.label} — do not reduce this depth under any circumstances; use M20 concrete minimum with 50mm clear cover.`
+      : "Engage a licensed structural engineer to certify foundation design before excavation commences.",
+    sustainabilityTips: [
+      `Orient building longest side E-W — reduces cooling load by 25–35% in ${record.climate} climate.`,
+      `Rainwater harvesting: install 3,000L tank and two recharge pits (1m dia × 2m deep) — mandatory for ${area > 200 ? "this plot size" : "future compliance"}.`,
+      `Solar PV: ${Math.round(area * 0.05)} kWp system (${Math.round(area * 0.3)} sqft roof area) — saves ₹2,500–3,500/month in electricity bills.`,
+      "Use fly-ash bricks (uses industrial waste, 30% lower embodied energy) and M-Sand (no river mining) for sustainable construction.",
+    ],
+  };
+}
 
 export default router;

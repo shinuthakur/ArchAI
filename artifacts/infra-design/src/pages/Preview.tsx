@@ -6,7 +6,8 @@ import {
   FileText, IndianRupee, Info, Loader2, Brain, Sparkles, CheckCircle2,
   LayoutGrid, Lightbulb, ChevronRight, Wind, Sun, TrendingUp,
   Shield, HardHat, MapPin, TriangleAlert, FlaskConical, ThermometerSun,
-  FileDown
+  FileDown, Leaf, Calculator, Building2, Plug, Wrench, BookOpen,
+  ChevronDown, ChevronUp, AlertTriangle, BadgeCheck, Car, Droplet
 } from "lucide-react";
 import { useDesignDetails } from "@/hooks/use-infra-api";
 import { ThreeScene } from "@/components/viewer/ThreeScene";
@@ -18,13 +19,48 @@ type AnalysisData = {
   spaceScore: number;
   vastuScore: number;
   lightScore: number;
+  sustainabilityScore?: number;
+  structuralScore?: number;
   plotSummary: string;
   insights: string[];
-  alternatives: { name: string; description: string; benefit: string }[];
+  alternatives: { name: string; description: string; benefit: string; vastuRating?: string; costChange?: string }[];
   proTips: string[];
   vastuNotes: string;
   materialRec: string;
   foundationNote?: string;
+  sustainabilityTips?: string[];
+  structuralReport?: {
+    recommendedSystem: string;
+    columnGrid: string;
+    beamSizes: string;
+    slabThickness: string;
+    foundationDetail: string;
+    seismicDesign: string;
+    steelGrade: string;
+    warnings: string[];
+    engineerNote: string;
+  };
+  mepReport?: {
+    electrical: { connectedLoad: string; serviceEntrance: string; circuits: string[]; solarPotential: string; earthingType: string };
+    plumbing: { waterDemand: string; storageTank: string; groundSump: string; drainagePipe: string; sanitationType: string };
+    hvac: { coolingLoad: string; passiveStrategies: string[]; ventilationNote: string };
+  };
+  codeCompliance?: {
+    coverageAllowed: string;
+    estimatedCoverage: string;
+    farFsi: string;
+    setbacks: string;
+    heightLimit: string;
+    parkingRequired: string;
+    rainwaterHarvesting: string;
+    reraNote: string;
+  };
+  boqSummary?: {
+    plotAreaSqFt: number;
+    builtUpAreaSqFt: number;
+    estimatedCostRange: string;
+    majorItems: { item: string; quantity: string; rate: string; amount: string }[];
+  };
 };
 
 type SoilData = {
@@ -104,7 +140,10 @@ function AIArchitectReport({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [activeAlt, setActiveAlt] = useState(0);
+  const [expandedSection, setExpandedSection] = useState<string | null>(null);
   const hasFetched = useRef(false);
+
+  const toggleSection = (key: string) => setExpandedSection(prev => prev === key ? null : key);
 
   useEffect(() => {
     if (hasFetched.current) return;
@@ -173,14 +212,12 @@ function AIArchitectReport({
           <Sparkles className="w-4 h-4 text-white" />
         </div>
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-primary">ArchAI Report</p>
-          <p className="text-[10px] text-gray-400">
-            {template.plotWidth}×{template.plotLength} ft · {template.style.replace(/_/g, " ")}
-          </p>
+          <p className="text-xs font-bold uppercase tracking-widest text-primary">ArchAI Expert Report</p>
+          <p className="text-[10px] text-gray-400">{template.plotWidth}×{template.plotLength} ft · {template.style.replace(/_/g, " ")}</p>
         </div>
         <div className="ml-auto flex items-center gap-1.5 bg-green-50 text-green-700 text-[10px] font-semibold px-2.5 py-1 rounded-full border border-green-200">
           <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
-          AI Generated
+          PhD-level Analysis
         </div>
       </div>
 
@@ -207,13 +244,15 @@ function AIArchitectReport({
 
       <div className="px-5 py-4 space-y-5">
 
-        {/* Score Meters */}
+        {/* Score Meters — 5 scores */}
         <div className="bg-gradient-to-br from-slate-50 to-white border border-gray-100 rounded-2xl p-4">
-          <p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-4">Your Plot Score Card</p>
-          <div className="flex justify-around">
-            <ScoreMeter value={analysis.spaceScore} label="Space Efficiency" icon={<TrendingUp className="w-3 h-3" />} color="#6366f1" />
-            <ScoreMeter value={analysis.vastuScore} label="Vastu Compliance" icon={<Shield className="w-3 h-3" />} color="#10b981" />
-            <ScoreMeter value={analysis.lightScore} label="Natural Light" icon={<Sun className="w-3 h-3" />} color="#f59e0b" />
+          <p className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-4">Expert Score Card</p>
+          <div className="grid grid-cols-5 gap-1">
+            <ScoreMeter value={analysis.spaceScore} label="Space" icon={<TrendingUp className="w-3 h-3" />} color="#6366f1" />
+            <ScoreMeter value={analysis.vastuScore} label="Vastu" icon={<Shield className="w-3 h-3" />} color="#10b981" />
+            <ScoreMeter value={analysis.lightScore} label="Light" icon={<Sun className="w-3 h-3" />} color="#f59e0b" />
+            <ScoreMeter value={analysis.sustainabilityScore ?? 70} label="Green" icon={<Leaf className="w-3 h-3" />} color="#22c55e" />
+            <ScoreMeter value={analysis.structuralScore ?? 80} label="Structure" icon={<Building2 className="w-3 h-3" />} color="#3b82f6" />
           </div>
         </div>
 
@@ -234,14 +273,239 @@ function AIArchitectReport({
           </div>
         </div>
 
-        {/* Foundation Note */}
+        {/* Foundation Directive */}
         {analysis.foundationNote && (
           <div className="bg-orange-50 border border-orange-200 rounded-2xl p-4">
             <div className="flex items-center gap-2 mb-2">
               <HardHat className="w-4 h-4 text-orange-600" />
-              <span className="text-xs font-bold text-orange-700 uppercase tracking-wider">Foundation Directive</span>
+              <span className="text-xs font-bold text-orange-700 uppercase tracking-wider">Foundation Directive (Tell Your Contractor)</span>
             </div>
-            <p className="text-sm text-orange-900/80 leading-relaxed">{analysis.foundationNote}</p>
+            <p className="text-sm text-orange-900/80 leading-relaxed font-medium">{analysis.foundationNote}</p>
+          </div>
+        )}
+
+        {/* Structural Engineering Report */}
+        {analysis.structuralReport && (
+          <div className="border border-blue-200 rounded-2xl overflow-hidden">
+            <button
+              onClick={() => toggleSection("structural")}
+              className="w-full flex items-center justify-between px-4 py-3 bg-blue-50 hover:bg-blue-100 transition-colors"
+            >
+              <div className="flex items-center gap-2">
+                <Building2 className="w-4 h-4 text-blue-700" />
+                <span className="text-xs font-bold text-blue-700 uppercase tracking-wider">Structural Engineering Report</span>
+              </div>
+              {expandedSection === "structural" ? <ChevronUp className="w-4 h-4 text-blue-500" /> : <ChevronDown className="w-4 h-4 text-blue-500" />}
+            </button>
+            {expandedSection === "structural" && (
+              <div className="p-4 space-y-3 bg-white">
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { label: "Structural System", val: analysis.structuralReport.recommendedSystem },
+                    { label: "Column Grid", val: analysis.structuralReport.columnGrid },
+                    { label: "Beam Sizes", val: analysis.structuralReport.beamSizes },
+                    { label: "Slab Thickness", val: analysis.structuralReport.slabThickness },
+                    { label: "Steel Grade", val: analysis.structuralReport.steelGrade },
+                    { label: "Seismic Design", val: analysis.structuralReport.seismicDesign },
+                  ].map((item, i) => (
+                    <div key={i} className="bg-blue-50/50 rounded-xl p-2.5 border border-blue-100">
+                      <p className="text-[10px] font-semibold text-blue-500 uppercase mb-1">{item.label}</p>
+                      <p className="text-xs text-gray-800 leading-snug font-medium">{item.val}</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="bg-blue-50/50 rounded-xl p-3 border border-blue-100">
+                  <p className="text-[10px] font-semibold text-blue-500 uppercase mb-1">Foundation Specification</p>
+                  <p className="text-xs text-gray-800 leading-snug">{analysis.structuralReport.foundationDetail}</p>
+                </div>
+                {analysis.structuralReport.warnings?.length > 0 && (
+                  <div className="space-y-1.5">
+                    {analysis.structuralReport.warnings.map((w, i) => (
+                      <div key={i} className="flex items-start gap-2 text-xs text-red-700 bg-red-50 rounded-lg px-3 py-2">
+                        <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                        <span>{w}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="bg-gray-900 text-white rounded-xl p-3 text-xs leading-relaxed">
+                  <span className="font-bold text-amber-400">⚠ Professional Requirement: </span>
+                  {analysis.structuralReport.engineerNote}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* MEP Overview */}
+        {analysis.mepReport && (
+          <div className="border border-violet-200 rounded-2xl overflow-hidden">
+            <button
+              onClick={() => toggleSection("mep")}
+              className="w-full flex items-center justify-between px-4 py-3 bg-violet-50 hover:bg-violet-100 transition-colors"
+            >
+              <div className="flex items-center gap-2">
+                <Plug className="w-4 h-4 text-violet-700" />
+                <span className="text-xs font-bold text-violet-700 uppercase tracking-wider">MEP Engineering Overview</span>
+              </div>
+              {expandedSection === "mep" ? <ChevronUp className="w-4 h-4 text-violet-500" /> : <ChevronDown className="w-4 h-4 text-violet-500" />}
+            </button>
+            {expandedSection === "mep" && (
+              <div className="p-4 space-y-4 bg-white">
+                {/* Electrical */}
+                <div>
+                  <div className="flex items-center gap-1.5 mb-2">
+                    <Zap className="w-3.5 h-3.5 text-amber-500" />
+                    <p className="text-xs font-bold text-amber-700 uppercase">Electrical</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 mb-2">
+                    {[
+                      { label: "Connected Load", val: analysis.mepReport.electrical.connectedLoad },
+                      { label: "Service Entrance", val: analysis.mepReport.electrical.serviceEntrance },
+                      { label: "Solar Potential", val: analysis.mepReport.electrical.solarPotential },
+                      { label: "Earthing", val: analysis.mepReport.electrical.earthingType },
+                    ].map((item, i) => (
+                      <div key={i} className="bg-amber-50/50 rounded-xl p-2.5 border border-amber-100">
+                        <p className="text-[10px] font-semibold text-amber-600 uppercase mb-0.5">{item.label}</p>
+                        <p className="text-xs text-gray-800 font-medium">{item.val}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="space-y-1">
+                    {analysis.mepReport.electrical.circuits.map((c, i) => (
+                      <div key={i} className="flex items-start gap-2 text-xs text-amber-900/80">
+                        <div className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0 mt-1" />
+                        <span>{c}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                {/* Plumbing */}
+                <div>
+                  <div className="flex items-center gap-1.5 mb-2">
+                    <Droplet className="w-3.5 h-3.5 text-blue-500" />
+                    <p className="text-xs font-bold text-blue-700 uppercase">Plumbing & Sanitation</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 mb-2">
+                    {[
+                      { label: "Daily Demand", val: analysis.mepReport.plumbing.waterDemand },
+                      { label: "Overhead Tank", val: analysis.mepReport.plumbing.storageTank },
+                      { label: "Ground Sump", val: analysis.mepReport.plumbing.groundSump },
+                      { label: "Sanitation", val: analysis.mepReport.plumbing.sanitationType },
+                    ].map((item, i) => (
+                      <div key={i} className="bg-blue-50/50 rounded-xl p-2.5 border border-blue-100">
+                        <p className="text-[10px] font-semibold text-blue-600 uppercase mb-0.5">{item.label}</p>
+                        <p className="text-xs text-gray-800 font-medium">{item.val}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                {/* HVAC */}
+                <div>
+                  <div className="flex items-center gap-1.5 mb-2">
+                    <Wind className="w-3.5 h-3.5 text-cyan-500" />
+                    <p className="text-xs font-bold text-cyan-700 uppercase">HVAC & Ventilation</p>
+                  </div>
+                  <div className="bg-cyan-50/50 rounded-xl p-2.5 border border-cyan-100 mb-2">
+                    <p className="text-[10px] font-semibold text-cyan-600 uppercase mb-0.5">Cooling Load</p>
+                    <p className="text-xs text-gray-800 font-medium">{analysis.mepReport.hvac.coolingLoad}</p>
+                  </div>
+                  <div className="space-y-1">
+                    {analysis.mepReport.hvac.passiveStrategies.map((s, i) => (
+                      <div key={i} className="flex items-start gap-2 text-xs text-cyan-900/80">
+                        <Leaf className="w-3 h-3 text-green-500 shrink-0 mt-0.5" />
+                        <span>{s}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-xs text-gray-500 mt-2 italic">{analysis.mepReport.hvac.ventilationNote}</p>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Code Compliance */}
+        {analysis.codeCompliance && (
+          <div className="border border-emerald-200 rounded-2xl overflow-hidden">
+            <button
+              onClick={() => toggleSection("compliance")}
+              className="w-full flex items-center justify-between px-4 py-3 bg-emerald-50 hover:bg-emerald-100 transition-colors"
+            >
+              <div className="flex items-center gap-2">
+                <BadgeCheck className="w-4 h-4 text-emerald-700" />
+                <span className="text-xs font-bold text-emerald-700 uppercase tracking-wider">NBC 2016 Code Compliance</span>
+              </div>
+              {expandedSection === "compliance" ? <ChevronUp className="w-4 h-4 text-emerald-500" /> : <ChevronDown className="w-4 h-4 text-emerald-500" />}
+            </button>
+            {expandedSection === "compliance" && (
+              <div className="p-4 space-y-2 bg-white">
+                {[
+                  { icon: <Building2 className="w-3 h-3" />, label: "Coverage Allowed", val: analysis.codeCompliance.coverageAllowed },
+                  { icon: <TrendingUp className="w-3 h-3" />, label: "Estimated Coverage", val: analysis.codeCompliance.estimatedCoverage },
+                  { icon: <Layers className="w-3 h-3" />, label: "FAR / FSI", val: analysis.codeCompliance.farFsi },
+                  { icon: <MapPin className="w-3 h-3" />, label: "Setbacks Required", val: analysis.codeCompliance.setbacks },
+                  { icon: <Home className="w-3 h-3" />, label: "Height Limit", val: analysis.codeCompliance.heightLimit },
+                  { icon: <Car className="w-3 h-3" />, label: "Parking Required", val: analysis.codeCompliance.parkingRequired },
+                  { icon: <Droplets className="w-3 h-3" />, label: "Rainwater Harvesting", val: analysis.codeCompliance.rainwaterHarvesting },
+                ].map((item, i) => (
+                  <div key={i} className="flex items-start justify-between gap-3 py-2 border-b border-gray-50">
+                    <div className="flex items-center gap-1.5 text-emerald-600 shrink-0">{item.icon}<span className="text-xs text-gray-500">{item.label}</span></div>
+                    <span className="text-xs font-semibold text-gray-800 text-right">{item.val}</span>
+                  </div>
+                ))}
+                <div className="bg-emerald-50 rounded-xl p-3 border border-emerald-100 mt-2">
+                  <p className="text-xs text-emerald-800 leading-snug">{analysis.codeCompliance.reraNote}</p>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* BOQ Summary */}
+        {analysis.boqSummary && (
+          <div className="border border-gray-200 rounded-2xl overflow-hidden">
+            <button
+              onClick={() => toggleSection("boq")}
+              className="w-full flex items-center justify-between px-4 py-3 bg-gray-50 hover:bg-gray-100 transition-colors"
+            >
+              <div className="flex items-center gap-2">
+                <Calculator className="w-4 h-4 text-gray-700" />
+                <span className="text-xs font-bold text-gray-700 uppercase tracking-wider">BOQ — Cost Estimate</span>
+                <span className="text-[10px] font-bold bg-gray-200 text-gray-600 px-2 py-0.5 rounded-full">{analysis.boqSummary.estimatedCostRange}</span>
+              </div>
+              {expandedSection === "boq" ? <ChevronUp className="w-4 h-4 text-gray-500" /> : <ChevronDown className="w-4 h-4 text-gray-500" />}
+            </button>
+            {expandedSection === "boq" && (
+              <div className="p-4 bg-white">
+                <div className="grid grid-cols-3 gap-2 mb-3 text-center">
+                  <div className="bg-gray-50 rounded-xl p-2 border border-gray-100">
+                    <p className="text-[10px] text-gray-400 font-semibold uppercase">Plot Area</p>
+                    <p className="text-xs font-bold text-gray-800">{analysis.boqSummary.plotAreaSqFt} sqft</p>
+                  </div>
+                  <div className="bg-gray-50 rounded-xl p-2 border border-gray-100">
+                    <p className="text-[10px] text-gray-400 font-semibold uppercase">Built-up</p>
+                    <p className="text-xs font-bold text-gray-800">{analysis.boqSummary.builtUpAreaSqFt} sqft</p>
+                  </div>
+                  <div className="bg-primary/5 rounded-xl p-2 border border-primary/20">
+                    <p className="text-[10px] text-primary/70 font-semibold uppercase">Total Cost</p>
+                    <p className="text-xs font-bold text-primary">{analysis.boqSummary.estimatedCostRange}</p>
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <div className="grid grid-cols-3 gap-1 px-2 pb-1 text-[10px] font-bold text-gray-400 uppercase">
+                    <span>Item</span><span className="text-center">Qty</span><span className="text-right">Amount</span>
+                  </div>
+                  {analysis.boqSummary.majorItems.map((item, i) => (
+                    <div key={i} className="grid grid-cols-3 gap-1 px-2 py-1.5 hover:bg-gray-50 rounded-lg">
+                      <span className="text-xs text-gray-700 leading-tight">{item.item}</span>
+                      <span className="text-xs text-gray-500 text-center">{item.quantity}</span>
+                      <span className="text-xs font-semibold text-gray-800 text-right">{item.amount}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -249,7 +513,7 @@ function AIArchitectReport({
         <div>
           <div className="flex items-center gap-2 mb-3">
             <LayoutGrid className="w-4 h-4 text-gray-500" />
-            <span className="text-sm font-bold text-gray-700">3 Alternative Layouts for Your Plot</span>
+            <span className="text-sm font-bold text-gray-700">3 Alternative Layouts</span>
           </div>
           <div className="flex gap-2 mb-3">
             {analysis.alternatives.map((_, i) => (
@@ -267,12 +531,18 @@ function AIArchitectReport({
                 <span className="text-[10px] font-bold bg-primary/10 text-primary px-2 py-1 rounded-full shrink-0 leading-tight">{analysis.alternatives[activeAlt].benefit}</span>
               </div>
               <p className="text-sm text-gray-600 leading-relaxed">{analysis.alternatives[activeAlt].description}</p>
-              <button
-                className="mt-3 w-full py-2 text-xs font-semibold text-primary border border-primary/30 rounded-xl hover:bg-primary hover:text-white transition-all flex items-center justify-center gap-1.5"
-                onClick={() => {}}
-              >
-                Explore this layout <ChevronRight className="w-3.5 h-3.5" />
-              </button>
+              <div className="flex gap-2 mt-3">
+                {analysis.alternatives[activeAlt].vastuRating && (
+                  <span className="text-[10px] font-semibold px-2 py-1 bg-green-50 text-green-700 border border-green-200 rounded-full">
+                    Vastu: {analysis.alternatives[activeAlt].vastuRating}
+                  </span>
+                )}
+                {analysis.alternatives[activeAlt].costChange && (
+                  <span className="text-[10px] font-semibold px-2 py-1 bg-gray-100 text-gray-600 rounded-full">
+                    Cost: {analysis.alternatives[activeAlt].costChange}
+                  </span>
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -298,27 +568,51 @@ function AIArchitectReport({
           <div className="bg-green-50 border border-green-100 rounded-2xl p-4">
             <div className="flex items-center gap-2 mb-2">
               <Wind className="w-4 h-4 text-green-600" />
-              <span className="text-xs font-bold text-green-700 uppercase tracking-wider">Vastu Guidance</span>
+              <span className="text-xs font-bold text-green-700 uppercase tracking-wider">Vastu Shastra Guidance</span>
             </div>
             <p className="text-sm text-green-900/80 leading-relaxed">{analysis.vastuNotes}</p>
           </div>
           <div className="bg-blue-50 border border-blue-100 rounded-2xl p-4">
             <div className="flex items-center gap-2 mb-2">
-              <HardHat className="w-4 h-4 text-blue-600" />
-              <span className="text-xs font-bold text-blue-700 uppercase tracking-wider">Material Recommendation</span>
+              <Wrench className="w-4 h-4 text-blue-600" />
+              <span className="text-xs font-bold text-blue-700 uppercase tracking-wider">Material Specifications</span>
             </div>
             <p className="text-sm text-blue-900/80 leading-relaxed">{analysis.materialRec}</p>
           </div>
         </div>
 
+        {/* Sustainability Tips */}
+        {analysis.sustainabilityTips && analysis.sustainabilityTips.length > 0 && (
+          <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-4">
+            <div className="flex items-center gap-2 mb-3">
+              <Leaf className="w-4 h-4 text-emerald-600" />
+              <span className="text-xs font-bold text-emerald-700 uppercase tracking-wider">Sustainability & Green Design</span>
+            </div>
+            <div className="space-y-2">
+              {analysis.sustainabilityTips.map((tip, i) => (
+                <div key={i} className="flex items-start gap-2.5 text-sm text-emerald-900/80">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                  <span className="leading-snug">{tip}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* CTA */}
         <div className="bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl p-5 text-white text-center">
-          <Sparkles className="w-6 h-6 text-amber-400 mx-auto mb-2" />
-          <h4 className="font-bold text-base mb-1">Ask ArchAI Anything</h4>
-          <p className="text-white/60 text-xs mb-3">Deeper insights, Vastu consultations, soil-specific advice, and cost breakdowns from your AI architect</p>
-          <Link href="/chat" className="inline-flex items-center gap-2 px-4 py-2 bg-primary rounded-xl text-sm font-semibold hover:bg-primary/90 transition-colors">
-            <Brain className="w-4 h-4" /> Open AI Chat
-          </Link>
+          <Brain className="w-6 h-6 text-amber-400 mx-auto mb-2" />
+          <h4 className="font-bold text-base mb-1">Ask Your AI Architect</h4>
+          <p className="text-white/60 text-xs mb-3">Get deeper insights — structural calc checks, IS code queries, Vastu consultations, BOQ breakdown, MEP planning, and more</p>
+          <button
+            onClick={() => {
+              const btn = document.querySelector("[data-chat-toggle]") as HTMLButtonElement;
+              btn?.click();
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2 bg-primary rounded-xl text-sm font-semibold hover:bg-primary/90 transition-colors"
+          >
+            <Sparkles className="w-4 h-4" /> Ask ArchAI
+          </button>
         </div>
 
       </div>

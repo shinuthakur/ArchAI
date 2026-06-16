@@ -10,10 +10,14 @@ interface Message {
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 const SUGGESTED_QUESTIONS = [
-  "What is the ideal room size for a bedroom?",
-  "Explain RCC vs load-bearing structures",
-  "How much does it cost to build a house in India?",
-  "What materials are best for earthquake-resistant buildings?",
+  "What column size and spacing for a 30×50 ft G+1 RCC house?",
+  "Which foundation is best for black cotton soil? IS code reference?",
+  "How to calculate AC load (TR) for a 3BHK in Bangalore?",
+  "What are the NBC 2016 setback rules for a 40×60 ft plot?",
+  "Generate a BOQ estimate for a 1200 sqft house in Pune",
+  "Vastu rules for kitchen and master bedroom placement",
+  "What waterproofing system for terrace — APP membrane or IPS?",
+  "How many solar panels (kWp) for a typical 4BHK home?",
 ];
 
 export function ChatBot() {
@@ -22,7 +26,7 @@ export function ChatBot() {
     {
       role: "assistant",
       content:
-        "Hi! I'm ArchAI Assistant 🏛️ I can answer your architecture, design, and construction questions. How can I help you today?",
+        "Hi! I'm ArchAI — your expert AI Architect with PhD-level knowledge across architecture, structural engineering (IS codes), MEP systems, Vastu Shastra, building regulations (NBC 2016), cost estimation, and material science.\n\nAsk me anything — column sizing, foundation types, AC load calculations, Vastu rules, BOQ estimates, building bylaws, and more. I give specific numbers, IS code references, and contractor-ready instructions.",
     },
   ]);
   const [input, setInput] = useState("");
@@ -210,6 +214,7 @@ export function ChatBot() {
         whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.95 }}
         onClick={() => setIsOpen(!isOpen)}
+        data-chat-toggle="true"
         className="fixed bottom-6 right-6 w-14 h-14 bg-gradient-to-tr from-primary to-accent text-white rounded-2xl shadow-xl shadow-primary/30 flex items-center justify-center z-50 hover:shadow-2xl hover:shadow-primary/40 transition-shadow"
       >
         <AnimatePresence mode="wait">

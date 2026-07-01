@@ -8,7 +8,7 @@ const router = Router();
 
 const JWT_SECRET = process.env["JWT_SECRET"] || "archai-secret-key-2026";
 
-const otpStore = new Map<string, { otp: string; expires: number; name?: string }>();
+const otpStore = new Map<string, { otp: string; expires: number; role?: string }>();
 
 function generateOTP(): string {
   return Math.floor(100000 + Math.random() * 900000).toString();
@@ -22,13 +22,23 @@ function normalizePhone(phone: string): string {
   return digits.startsWith("+") ? phone : `+${digits}`;
 }
 
+function userResponse(user: typeof usersTable.$inferSelect) {
+  return {
+    id: user.id,
+    name: user.name,
+    phone: user.phone,
+    role: user.role,
+    businessName: user.businessName,
+    shopLocation: user.shopLocation,
+    gstin: user.gstin,
+  };
+}
+
 router.post("/send-otp", async (req, res) => {
   try {
-    const { phone, name } = req.body as { phone: string; name?: string };
+    const { phone, role } = req.body as { phone: string; role?: string };
 
-    if (!phone) {
-      return res.status(400).json({ error: "Phone number is required" });
-    }
+    if (!phone) return res.status(400).json({ error: "Phone number is required" });
 
     const normalizedPhone = normalizePhone(phone);
     if (normalizedPhone.replace(/\D/g, "").length < 10) {
@@ -38,9 +48,8 @@ router.post("/send-otp", async (req, res) => {
     const otp = generateOTP();
     const expires = Date.now() + 10 * 60 * 1000;
 
-    otpStore.set(normalizedPhone, { otp, expires, name });
-
-    console.log(`[ArchAI OTP] Phone: ${normalizedPhone}, OTP: ${otp}`);
+    otpStore.set(normalizedPhone, { otp, expires, role });
+    console.log(`[ArchAI OTP] Phone: ${normalizedPhone}, OTP: ${otp}, Role: ${role ?? "buyer"}`);
 
     return res.json({
       success: true,
@@ -55,79 +64,92 @@ router.post("/send-otp", async (req, res) => {
 
 router.post("/verify-otp", async (req, res) => {
   try {
-    const { phone, otp, name } = req.body as { phone: string; otp: string; name?: string };
+    const { phone, otp, name, role } = req.body as {
+      phone: string; otp: string; name?: string; role?: string;
+    };
 
-    if (!phone || !otp) {
-      return res.status(400).json({ error: "Phone and OTP are required" });
-    }
+    if (!phone || !otp) return res.status(400).json({ error: "Phone and OTP are required" });
 
     const normalizedPhone = normalizePhone(phone);
     const stored = otpStore.get(normalizedPhone);
 
-    if (!stored) {
-      return res.status(401).json({ error: "OTP not found or expired. Please request a new one." });
-    }
-
+    if (!stored) return res.status(401).json({ error: "OTP not found or expired. Please request a new one." });
     if (Date.now() > stored.expires) {
       otpStore.delete(normalizedPhone);
       return res.status(401).json({ error: "OTP has expired. Please request a new one." });
     }
-
-    if (stored.otp !== otp.trim()) {
-      return res.status(401).json({ error: "Invalid OTP" });
-    }
+    if (stored.otp !== otp.trim()) return res.status(401).json({ error: "Invalid OTP" });
 
     otpStore.delete(normalizedPhone);
 
+    const resolvedRole = role || stored.role || "buyer";
     const existingUsers = await db.select().from(usersTable).where(eq(usersTable.phone, normalizedPhone)).limit(1);
 
     let user;
     if (existingUsers.length > 0) {
       user = existingUsers[0];
-      if (name && !user.name) {
-        const updated = await db.update(usersTable).set({ name }).where(eq(usersTable.id, user.id)).returning();
+      const updates: Partial<typeof usersTable.$inferInsert> = {};
+      if (name && !user.name) updates.name = name;
+      if (Object.keys(updates).length > 0) {
+        const updated = await db.update(usersTable).set(updates).where(eq(usersTable.id, user.id)).returning();
         user = updated[0];
       }
     } else {
       const [newUser] = await db.insert(usersTable).values({
         phone: normalizedPhone,
-        name: name || stored.name || null,
+        name: name || null,
+        role: resolvedRole,
       }).returning();
       user = newUser;
     }
 
     const token = jwt.sign(
-      { id: user.id, phone: user.phone, name: user.name },
+      { id: user.id, phone: user.phone, name: user.name, role: user.role },
       JWT_SECRET,
       { expiresIn: "30d" }
     );
 
-    return res.json({
-      token,
-      user: { id: user.id, name: user.name, phone: user.phone },
-    });
+    return res.json({ token, user: userResponse(user), isNewUser: existingUsers.length === 0 });
   } catch (err) {
     console.error(err);
     return res.status(500).json({ error: "Verification failed" });
   }
 });
 
+router.put("/seller-profile", async (req, res) => {
+  try {
+    const authHeader = req.headers["authorization"];
+    if (!authHeader?.startsWith("Bearer ")) return res.status(401).json({ error: "No token provided" });
+
+    const token = authHeader.slice(7);
+    const payload = jwt.verify(token, JWT_SECRET) as { id: number };
+
+    const { name, businessName, shopLocation, gstin } = req.body as {
+      name?: string; businessName?: string; shopLocation?: string; gstin?: string;
+    };
+
+    const [user] = await db.update(usersTable)
+      .set({ name, businessName, shopLocation, gstin, role: "seller" })
+      .where(eq(usersTable.id, payload.id))
+      .returning();
+
+    return res.json({ user: userResponse(user) });
+  } catch {
+    return res.status(401).json({ error: "Invalid token" });
+  }
+});
+
 router.get("/me", async (req, res) => {
   try {
     const authHeader = req.headers["authorization"];
-    if (!authHeader?.startsWith("Bearer ")) {
-      return res.status(401).json({ error: "No token provided" });
-    }
+    if (!authHeader?.startsWith("Bearer ")) return res.status(401).json({ error: "No token provided" });
 
     const token = authHeader.slice(7);
-    const payload = jwt.verify(token, JWT_SECRET) as { id: number; phone: string; name: string };
-
+    const payload = jwt.verify(token, JWT_SECRET) as { id: number };
     const [user] = await db.select().from(usersTable).where(eq(usersTable.id, payload.id)).limit(1);
-    if (!user) {
-      return res.status(404).json({ error: "User not found" });
-    }
+    if (!user) return res.status(404).json({ error: "User not found" });
 
-    return res.json({ id: user.id, name: user.name, phone: user.phone });
+    return res.json(userResponse(user));
   } catch {
     return res.status(401).json({ error: "Invalid token" });
   }
@@ -136,18 +158,15 @@ router.get("/me", async (req, res) => {
 router.put("/update-name", async (req, res) => {
   try {
     const authHeader = req.headers["authorization"];
-    if (!authHeader?.startsWith("Bearer ")) {
-      return res.status(401).json({ error: "No token provided" });
-    }
+    if (!authHeader?.startsWith("Bearer ")) return res.status(401).json({ error: "No token provided" });
 
     const token = authHeader.slice(7);
     const payload = jwt.verify(token, JWT_SECRET) as { id: number };
     const { name } = req.body as { name: string };
-
     if (!name) return res.status(400).json({ error: "Name is required" });
 
     const [user] = await db.update(usersTable).set({ name }).where(eq(usersTable.id, payload.id)).returning();
-    return res.json({ id: user.id, name: user.name, phone: user.phone });
+    return res.json(userResponse(user));
   } catch {
     return res.status(401).json({ error: "Invalid token" });
   }

@@ -61,12 +61,18 @@ const uploadStore = new Map<
   }
 >();
 
-// ─── IMAGE VISION SCAN ────────────────────────────────────────────────────────
+// ─── IMAGE VISION SCAN (Gemini Vision) ────────────────────────────────────────
 router.post("/scan-image", async (req, res) => {
   const { imageBase64, mimeType = "image/jpeg" } = req.body as { imageBase64?: string; mimeType?: string };
 
   if (!imageBase64) {
     res.status(400).json({ error: "imageBase64 required" });
+    return;
+  }
+
+  const GEMINI_KEY = process.env["GEMINI_API_KEY"];
+  if (!GEMINI_KEY) {
+    res.status(500).json({ error: "Gemini API key not configured" });
     return;
   }
 
@@ -106,19 +112,35 @@ Return ONLY valid JSON — no markdown, no text outside JSON:
 }`;
 
   try {
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4o",
-      max_completion_tokens: 1000,
-      messages: [{
-        role: "user",
-        content: [
-          { type: "image_url", image_url: { url: `data:${mimeType};base64,${imageBase64}` } },
-          { type: "text", text: prompt }
-        ],
-      }],
-    });
+    const geminiRes = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_KEY}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { inline_data: { mime_type: mimeType, data: imageBase64 } },
+              { text: prompt },
+            ],
+          }],
+          generationConfig: { maxOutputTokens: 1024, temperature: 0.1 },
+        }),
+      }
+    );
 
-    const rawText = completion.choices[0]?.message?.content || "{}";
+    if (!geminiRes.ok) {
+      const errText = await geminiRes.text();
+      console.error("Gemini API error:", errText);
+      res.status(500).json({ error: "Image scan failed" });
+      return;
+    }
+
+    const geminiData = await geminiRes.json() as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    const rawText = geminiData.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+
     let scan: Record<string, unknown>;
     try {
       const jsonMatch = rawText.match(/\{[\s\S]*\}/);

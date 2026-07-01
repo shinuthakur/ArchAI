@@ -6,6 +6,10 @@ export const usersTable = pgTable("users", {
   id: serial("id").primaryKey(),
   name: text("name"),
   phone: text("phone").notNull().unique(),
+  role: text("role").default("buyer").notNull(),
+  businessName: text("business_name"),
+  shopLocation: text("shop_location"),
+  gstin: text("gstin"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

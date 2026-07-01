@@ -61,6 +61,85 @@ const uploadStore = new Map<
   }
 >();
 
+// ─── IMAGE VISION SCAN ────────────────────────────────────────────────────────
+router.post("/scan-image", async (req, res) => {
+  const { imageBase64, mimeType = "image/jpeg" } = req.body as { imageBase64?: string; mimeType?: string };
+
+  if (!imageBase64) {
+    res.status(400).json({ error: "imageBase64 required" });
+    return;
+  }
+
+  const prompt = `You are ArchAI — an expert architect and civil engineer analyzing a plot/land image.
+Carefully examine this image and extract all spatial, architectural, and contextual information.
+Return ONLY valid JSON — no markdown, no text outside JSON:
+
+{
+  "plotShape": "<rectangular/square/irregular/L-shaped/triangular/trapezoidal/corner>",
+  "estimatedWidth": <number in feet — best estimate or null>,
+  "estimatedLength": <number in feet — best estimate or null>,
+  "confidence": "<high/medium/low>",
+  "roadFacing": "<North/South/East/West/Corner plot — which side has road access>",
+  "numberOfRoadSides": <1, 2, or 3 — how many sides face a road>,
+  "surroundings": {
+    "north": "<road/compound wall/open plot/building/other>",
+    "south": "<road/compound wall/open plot/building/other>",
+    "east": "<road/compound wall/open plot/building/other>",
+    "west": "<road/compound wall/open plot/building/other>"
+  },
+  "existingStructures": "<describe any existing buildings, compound walls, or structures visible>",
+  "vegetation": "<trees, gardens, open areas visible>",
+  "topography": "<flat/gently sloped/steeply sloped/undulating>",
+  "soilVisible": "<soil color/type if visible — e.g. red laterite, black cotton, sandy>",
+  "imageType": "<satellite/aerial/site-photo/blueprint/sketch/hand-drawn>",
+  "vastuObservation": "<initial Vastu assessment — plot shape suitability, road facing, recommendations>",
+  "keyObservations": [
+    "<observation 1 — most important finding>",
+    "<observation 2>",
+    "<observation 3>"
+  ],
+  "dimensionBasis": "<scale-bar/reference-vehicle/reference-building/google-maps-estimate/cannot-determine>",
+  "recommendedEntrance": "<recommended main entrance direction based on road facing and Vastu>",
+  "plotSuitability": "<excellent/good/average/needs-attention — overall suitability for construction>",
+  "warnings": ["<concern 1 about this plot if any>"],
+  "aiSuggestion": "<one practical suggestion for this specific plot based on what you observe>"
+}`;
+
+  try {
+    const completion = await openai.chat.completions.create({
+      model: "gpt-4o",
+      max_completion_tokens: 1000,
+      messages: [{
+        role: "user",
+        content: [
+          { type: "image_url", image_url: { url: `data:${mimeType};base64,${imageBase64}` } },
+          { type: "text", text: prompt }
+        ],
+      }],
+    });
+
+    const rawText = completion.choices[0]?.message?.content || "{}";
+    let scan: Record<string, unknown>;
+    try {
+      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+      scan = JSON.parse(jsonMatch ? jsonMatch[0] : rawText);
+    } catch {
+      scan = {
+        plotShape: "rectangular",
+        imageType: "photo",
+        confidence: "low",
+        keyObservations: ["Image analyzed but structured extraction failed — please verify dimensions manually"],
+        warnings: ["Auto-scan had partial results — manual dimension entry recommended"],
+      };
+    }
+
+    res.json({ success: true, scan });
+  } catch (err) {
+    console.error("Vision scan error:", err);
+    res.status(500).json({ error: "Image scan failed" });
+  }
+});
+
 router.post("/upload", upload.single("image"), (req, res) => {
   const plotWidth = parseFloat(req.body.plotWidth) || 20;
   const plotLength = parseFloat(req.body.plotLength) || 40;

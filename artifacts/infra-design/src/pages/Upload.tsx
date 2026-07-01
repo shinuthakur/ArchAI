@@ -3,8 +3,30 @@ import { useLocation, useSearch } from "wouter";
 import { useDropzone } from "react-dropzone";
 import {
   Upload as UploadIcon, Image as ImageIcon, X, AlertCircle, Loader2,
-  CheckCircle2, MapPin, Navigation, ChevronDown, Info, TriangleAlert
+  CheckCircle2, MapPin, Navigation, ChevronDown, Info, TriangleAlert,
+  ScanLine, Sparkles, Eye
 } from "lucide-react";
+
+interface PlotScan {
+  plotShape?: string;
+  estimatedWidth?: number | null;
+  estimatedLength?: number | null;
+  confidence?: string;
+  roadFacing?: string;
+  numberOfRoadSides?: number;
+  surroundings?: { north?: string; south?: string; east?: string; west?: string };
+  existingStructures?: string;
+  vegetation?: string;
+  topography?: string;
+  soilVisible?: string;
+  imageType?: string;
+  vastuObservation?: string;
+  keyObservations?: string[];
+  recommendedEntrance?: string;
+  plotSuitability?: string;
+  warnings?: string[];
+  aiSuggestion?: string;
+}
 import { motion } from "framer-motion";
 import { Navbar } from "@/components/layout/Navbar";
 import { useUploadPlotMutation } from "@/hooks/use-infra-api";
@@ -96,6 +118,9 @@ export default function Upload() {
 
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [plotScan, setPlotScan] = useState<PlotScan | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [scanError, setScanError] = useState(false);
 
   const [width,    setWidth]    = useState<string>("30");
   const [length,   setLength]   = useState<string>("40");
@@ -133,13 +158,49 @@ export default function Upload() {
     );
   };
 
+  const scanImage = useCallback(async (f: File) => {
+    setScanning(true);
+    setScanError(false);
+    setPlotScan(null);
+    try {
+      const reader = new FileReader();
+      reader.readAsDataURL(f);
+      const b64 = await new Promise<string>((res, rej) => {
+        reader.onload = () => res((reader.result as string).split(",")[1]);
+        reader.onerror = rej;
+      });
+      const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";
+      const resp = await fetch(`${BASE}/api/plots/scan-image`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imageBase64: b64, mimeType: f.type }),
+      });
+      const data = await resp.json();
+      if (data.scan) {
+        setPlotScan(data.scan);
+        // Auto-fill dimensions if AI detected them with high confidence
+        if (data.scan.confidence === "high" && data.scan.estimatedWidth && data.scan.estimatedLength) {
+          setWidth(String(Math.round(data.scan.estimatedWidth)));
+          setLength(String(Math.round(data.scan.estimatedLength)));
+        }
+        // Store scan for Preview to use in CAD generation
+        sessionStorage.setItem("archai_plot_scan_pending", JSON.stringify(data.scan));
+      }
+    } catch {
+      setScanError(true);
+    } finally {
+      setScanning(false);
+    }
+  }, []);
+
   const onDrop = useCallback((acceptedFiles: File[]) => {
     if (acceptedFiles.length > 0) {
       const selected = acceptedFiles[0];
       setFile(selected);
       setPreview(URL.createObjectURL(selected));
+      scanImage(selected);
     }
-  }, []);
+  }, [scanImage]);
 
   const { getRootProps, getInputProps, isDragActive, isDragReject } = useDropzone({
     onDrop,
@@ -150,7 +211,10 @@ export default function Upload() {
 
   const clearFile = () => {
     setFile(null);
+    setPlotScan(null);
+    setScanError(false);
     if (preview) { URL.revokeObjectURL(preview); setPreview(null); }
+    sessionStorage.removeItem("archai_plot_scan_pending");
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -215,6 +279,54 @@ export default function Upload() {
                 >
                   <X className="w-5 h-5" />
                 </button>
+
+                {/* Scan status overlay */}
+                {scanning && (
+                  <div className="absolute bottom-4 left-4 right-4 bg-black/70 backdrop-blur-md text-white rounded-2xl px-4 py-3 flex items-center gap-3">
+                    <ScanLine className="w-5 h-5 text-primary animate-pulse shrink-0" />
+                    <div>
+                      <p className="text-sm font-semibold">AI Vision Scanning…</p>
+                      <p className="text-xs text-white/60">Analyzing plot shape, road facing & surroundings</p>
+                    </div>
+                  </div>
+                )}
+
+                {scanError && !scanning && (
+                  <div className="absolute bottom-4 left-4 right-4 bg-orange-900/80 backdrop-blur-md text-white rounded-2xl px-4 py-3 flex items-center gap-3">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <p className="text-xs">Scan couldn't complete — please fill dimensions manually</p>
+                  </div>
+                )}
+
+                {plotScan && !scanning && (
+                  <div className="absolute bottom-4 left-4 right-4 bg-black/80 backdrop-blur-md text-white rounded-2xl px-4 py-3 space-y-2">
+                    <div className="flex items-center gap-2">
+                      <Eye className="w-4 h-4 text-primary shrink-0" />
+                      <span className="text-sm font-bold text-primary">AI Plot Scan Complete</span>
+                      <span className={`ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full ${plotScan.confidence === "high" ? "bg-green-500" : plotScan.confidence === "medium" ? "bg-amber-500" : "bg-gray-500"}`}>
+                        {plotScan.confidence?.toUpperCase() ?? "LOW"} CONFIDENCE
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5 text-xs">
+                      {plotScan.plotShape && <div><span className="text-white/50">Shape:</span> <span className="font-semibold capitalize">{plotScan.plotShape}</span></div>}
+                      {plotScan.roadFacing && <div><span className="text-white/50">Road:</span> <span className="font-semibold">{plotScan.roadFacing}</span></div>}
+                      {plotScan.topography && <div><span className="text-white/50">Terrain:</span> <span className="font-semibold capitalize">{plotScan.topography}</span></div>}
+                      {plotScan.recommendedEntrance && <div><span className="text-white/50">Entry:</span> <span className="font-semibold">{plotScan.recommendedEntrance}</span></div>}
+                    </div>
+                    {plotScan.keyObservations?.[0] && (
+                      <p className="text-[11px] text-white/70 flex items-start gap-1.5">
+                        <Sparkles className="w-3 h-3 shrink-0 mt-0.5 text-primary" />
+                        {plotScan.keyObservations[0]}
+                      </p>
+                    )}
+                    {plotScan.estimatedWidth && plotScan.estimatedLength && plotScan.confidence === "high" && (
+                      <div className="bg-primary/20 border border-primary/30 rounded-xl px-3 py-1.5 text-xs flex items-center gap-2">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0" />
+                        <span>Dimensions auto-filled: <strong>{Math.round(plotScan.estimatedWidth)} × {Math.round(plotScan.estimatedLength)} ft</strong></span>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             ) : (
               <div className="absolute inset-0 flex flex-col">

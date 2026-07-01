@@ -675,12 +675,20 @@ export default function Preview() {
     if (!data) return;
     setCadExporting(true);
     try {
+      // Read plot scan from sessionStorage (set during upload)
+      let plotScan = null;
+      try {
+        const raw = sessionStorage.getItem("archai_plot_scan_pending");
+        if (raw) plotScan = JSON.parse(raw);
+      } catch { /* ok */ }
+
       generateCADReport({
         template: (liveTemplate ?? data.template) as any,
         soilData: (data as any).soilData ?? null,
         geoData: (data as any).geoData ?? null,
         recommendations: data.recommendations as any,
         analysisData: analysisData ?? null,
+        plotScan,
       });
     } finally {
       setTimeout(() => setCadExporting(false), 800);

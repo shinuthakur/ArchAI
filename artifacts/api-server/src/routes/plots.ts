@@ -3,7 +3,6 @@ import multer from "multer";
 import path from "path";
 import { randomUUID } from "crypto";
 import fs from "fs";
-import OpenAI from "openai";
 import {
   generateDynamicTemplate,
   getElectricalRecommendations,
@@ -14,10 +13,34 @@ import {
 
 const router: IRouter = Router();
 
-const openai = new OpenAI({
-  baseURL: process.env["AI_INTEGRATIONS_OPENAI_BASE_URL"],
-  apiKey: process.env["AI_INTEGRATIONS_OPENAI_API_KEY"] || "dummy",
-});
+// ─── Gemini API Helper ───────────────────────────────────────────────────────
+async function callGemini(prompt: string, maxTokens = 4096): Promise<string> {
+  const GEMINI_KEY = process.env["GEMINI_API_KEY"];
+  if (!GEMINI_KEY) throw new Error("GEMINI_API_KEY not configured");
+
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_KEY}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { maxOutputTokens: maxTokens, temperature: 0.2 },
+      }),
+    }
+  );
+
+  if (!res.ok) {
+    const errText = await res.text();
+    console.error("Gemini API error:", errText);
+    throw new Error(`Gemini API error: ${res.status}`);
+  }
+
+  const data = await res.json() as {
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+  };
+  return data.candidates?.[0]?.content?.parts?.[0]?.text ?? "{}";
+}
 
 const uploadDir = path.join(process.cwd(), "uploads");
 if (!fs.existsSync(uploadDir)) {
@@ -426,14 +449,7 @@ Return ONLY this exact JSON structure (all fields required, be specific and tech
 }`;
 
   try {
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4o",
-      max_completion_tokens: 4096,
-      messages: [{ role: "user", content: prompt }],
-      stream: false,
-    });
-
-    const rawText = completion.choices[0]?.message?.content || "{}";
+    const rawText = await callGemini(prompt, 4096);
     let analysis: Record<string, unknown>;
     try {
       const jsonMatch = rawText.match(/\{[\s\S]*\}/);
@@ -445,7 +461,8 @@ Return ONLY this exact JSON structure (all fields required, be specific and tech
     res.json({ uploadId, analysis, template: { name: template.name, style: template.style, plotWidth: record.plotWidth, plotLength: record.plotLength, rooms: template.rooms.length } });
   } catch (err) {
     console.error("Analyze error:", err);
-    res.status(500).json({ error: "Analysis failed" });
+    const analysis = buildFallbackAnalysis(record, template, soil, area, styleLabel);
+    res.json({ uploadId, analysis, template: { name: template.name, style: template.style, plotWidth: record.plotWidth, plotLength: record.plotLength, rooms: template.rooms.length }, fallback: true });
   }
 });
 
@@ -615,14 +632,7 @@ Return ONLY valid JSON — a complete BOQ with accurate 2024 Indian market rates
 }`;
 
   try {
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4o",
-      max_completion_tokens: 4096,
-      messages: [{ role: "user", content: prompt }],
-      stream: false,
-    });
-
-    const rawText = completion.choices[0]?.message?.content || "{}";
+    const rawText = await callGemini(prompt, 4096);
     let boq: Record<string, unknown>;
     try {
       const jsonMatch = rawText.match(/\{[\s\S]*\}/);
@@ -749,14 +759,7 @@ Return this JSON:
 }`;
 
   try {
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4o",
-      max_completion_tokens: 3000,
-      messages: [{ role: "user", content: prompt }],
-      stream: false,
-    });
-
-    const rawText = completion.choices[0]?.message?.content || "{}";
+    const rawText = await callGemini(prompt, 3000);
     let structural: Record<string, unknown>;
     try {
       const jsonMatch = rawText.match(/\{[\s\S]*\}/);

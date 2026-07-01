@@ -321,9 +321,25 @@ export default function Login() {
               <p className="text-muted-foreground mb-1">Sent to <span className="font-semibold text-foreground">+91 {phone}</span></p>
 
               {devOtp && (
-                <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-xl">
-                  <p className="text-amber-800 text-sm font-medium">📱 Demo OTP: <span className="font-bold text-lg tracking-widest">{devOtp}</span></p>
-                  <p className="text-amber-700 text-xs mt-1">In production, this would be sent via SMS</p>
+                <div className="mb-4 p-3 bg-amber-50 border-2 border-amber-400 rounded-xl">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-amber-900 text-xs font-semibold uppercase tracking-wide mb-1">🔐 Your OTP (Dev Mode)</p>
+                      <p className="text-amber-900 font-black text-2xl tracking-[0.3em]">{devOtp}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const digits = devOtp.split("");
+                        setOtp(digits);
+                        otpRefs.current[5]?.focus();
+                      }}
+                      className="ml-3 px-3 py-1.5 bg-amber-500 text-white text-xs font-bold rounded-lg hover:bg-amber-600 transition-colors shrink-0"
+                    >
+                      Auto-fill
+                    </button>
+                  </div>
+                  <p className="text-amber-700 text-xs mt-2">SMS delivery will be added before going live</p>
                 </div>
               )}
 

@@ -163,27 +163,43 @@ export default function Upload() {
     setScanError(false);
     setPlotScan(null);
     try {
-      const reader = new FileReader();
-      reader.readAsDataURL(f);
-      const b64 = await new Promise<string>((res, rej) => {
-        reader.onload = () => res((reader.result as string).split(",")[1]);
-        reader.onerror = rej;
+      // Compress image to max 1024px (handles large files & varied formats)
+      const compressedB64 = await new Promise<string>((resolve, reject) => {
+        const img = new Image();
+        const objectUrl = URL.createObjectURL(f);
+        img.onload = () => {
+          const maxDim = 1024;
+          let w = img.naturalWidth, h = img.naturalHeight;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
+            else { w = Math.round(w * maxDim / h); h = maxDim; }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w; canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) { URL.revokeObjectURL(objectUrl); reject(new Error("Canvas not available")); return; }
+          ctx.drawImage(img, 0, 0, w, h);
+          URL.revokeObjectURL(objectUrl);
+          resolve(canvas.toDataURL("image/jpeg", 0.85).split(",")[1]);
+        };
+        img.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error("Image decode failed")); };
+        img.src = objectUrl;
       });
+
       const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";
       const resp = await fetch(`${BASE}/api/plots/scan-image`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ imageBase64: b64, mimeType: f.type }),
+        body: JSON.stringify({ imageBase64: compressedB64, mimeType: "image/jpeg" }),
       });
+      if (!resp.ok) throw new Error(`Server error ${resp.status}`);
       const data = await resp.json();
       if (data.scan) {
         setPlotScan(data.scan);
-        // Auto-fill dimensions if AI detected them with high confidence
         if (data.scan.confidence === "high" && data.scan.estimatedWidth && data.scan.estimatedLength) {
           setWidth(String(Math.round(data.scan.estimatedWidth)));
           setLength(String(Math.round(data.scan.estimatedLength)));
         }
-        // Store scan for Preview to use in CAD generation
         sessionStorage.setItem("archai_plot_scan_pending", JSON.stringify(data.scan));
       }
     } catch {

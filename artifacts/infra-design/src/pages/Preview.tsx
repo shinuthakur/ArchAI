@@ -140,7 +140,7 @@ function AIArchitectReport({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [activeAlt, setActiveAlt] = useState(0);
-  const [expandedSection, setExpandedSection] = useState<string | null>(null);
+  const [expandedSection, setExpandedSection] = useState<string | null>("structural");
   const hasFetched = useRef(false);
 
   const toggleSection = (key: string) => setExpandedSection(prev => prev === key ? null : key);

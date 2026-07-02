@@ -51,9 +51,31 @@ router.post("/send-otp", async (req, res) => {
     otpStore.set(normalizedPhone, { otp, expires, role });
     console.log(`[ArchAI OTP] Phone: ${normalizedPhone}, OTP: ${otp}, Role: ${role ?? "buyer"}`);
 
+    // Try Fast2SMS if API key is configured
+    let smsSent = false;
+    const smsKey = process.env["FAST2SMS_API_KEY"];
+    if (smsKey) {
+      try {
+        const phoneDigits = normalizedPhone.replace(/^\+91/, "").replace(/\D/g, "");
+        const smsResp = await fetch(
+          `https://www.fast2sms.com/dev/bulkV2?authorization=${smsKey}&route=q&message=Your+ArchAI+verification+OTP+is+${otp}.+Valid+for+10+minutes.+Do+not+share+this+with+anyone.&language=english&flash=0&numbers=${phoneDigits}`
+        );
+        const smsData = (await smsResp.json()) as { return?: boolean; message?: string[] };
+        if (smsData?.return === true) {
+          smsSent = true;
+          console.log(`[ArchAI SMS] OTP sent via Fast2SMS to ${phoneDigits}`);
+        } else {
+          console.warn("[ArchAI SMS] Fast2SMS response:", JSON.stringify(smsData));
+        }
+      } catch (smsErr) {
+        console.warn("[ArchAI SMS] Fast2SMS request failed:", smsErr);
+      }
+    }
+
     return res.json({
       success: true,
-      message: "OTP sent successfully",
+      message: smsSent ? "OTP sent to your mobile number" : "OTP generated successfully",
+      sms_sent: smsSent,
       dev_otp: process.env["NODE_ENV"] !== "production" ? otp : undefined,
     });
   } catch (err) {

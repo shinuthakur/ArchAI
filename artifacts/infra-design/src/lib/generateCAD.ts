@@ -926,6 +926,87 @@ export function generateCADReport(opts: CADReportOptions): void {
   // Plinth step
   drawRect(doc, bldLeft - 2, evY + evH - 3, bldW + 4, 3, [200, 190, 180], C.dark, 0.3);
 
+  // ─── Style-specific facade & roof elements ────────────────────────────────
+  const _roofTopY = evY + evH - bldH_GF - bldH_FF - bldH_Roof;
+  const _slopedStyles = new Set(["kerala_traditional","northeast_tribal","himachali_wood","goan_colonial","south_dravidian","chettinad_mansion","bengali_traditional","traditional_indian","marathi_wada"]);
+  const _haveliStyles = new Set(["traditional_haveli","rajasthani_haveli"]);
+
+  if (_slopedStyles.has(template.style)) {
+    // Sloped gabled roof in terracotta tile color
+    const bpY  = evY + evH - bldH_GF - bldH_FF;
+    const peakY = _roofTopY - bldH_Roof * 2.4;
+    const pkX  = bldLeft + bldW / 2;
+    const eaveL = bldLeft - 5, eaveR = bldLeft + bldW + 5;
+    // Fill tile rows from eave to peak (narrowing bands)
+    const rows = 8;
+    for (let ti = 0; ti < rows; ti++) {
+      const t0 = ti / rows, t1 = (ti + 1) / rows;
+      const y0  = bpY + (peakY - bpY) * t0;
+      const rH  = ((peakY - bpY) / rows) + 0.5;
+      const rW  = (eaveR - eaveL) * (1 - t0);
+      const rX  = pkX - rW / 2;
+      const rc: [number,number,number] = [Math.max(80, 165 - ti*10), Math.max(15, 62 - ti*4), 28];
+      drawRect(doc, rX, y0, rW, Math.abs(rH), rc, undefined);
+    }
+    // Tile stitch lines
+    doc.setDrawColor(100, 40, 15); doc.setLineWidth(0.12);
+    for (let t = 0.15; t < 1; t += 0.15) {
+      const ly  = bpY + (peakY - bpY) * t;
+      const lw  = (eaveR - eaveL) * (1 - t);
+      doc.line(pkX - lw / 2, ly, pkX + lw / 2, ly);
+    }
+    // Roof outline
+    doc.setDrawColor(...C.dark as [number,number,number]); doc.setLineWidth(0.6);
+    doc.line(eaveL, bpY, pkX, peakY);
+    doc.line(eaveR, bpY, pkX, peakY);
+    doc.line(eaveL, bpY, eaveR, bpY);
+    // Chimney / ridge annotation
+    setFont(doc, 4.5, "italic", [130, 55, 20] as [number,number,number]);
+    doc.text("Sloped Tile Roof", pkX, peakY - 2, { align: "center" });
+  } else if (_haveliStyles.has(template.style)) {
+    // Crenellated battlement parapet
+    const crenH = bldH_Roof * 0.9, crenW = 4.5, crenGap = 3.5;
+    const crenN = Math.floor(bldW / (crenW + crenGap));
+    const crenStart = bldLeft + (bldW - crenN * (crenW + crenGap)) / 2;
+    doc.setFillColor(215, 188, 140); doc.setDrawColor(...C.dark as [number,number,number]); doc.setLineWidth(0.3);
+    for (let c = 0; c < crenN; c++) {
+      doc.rect(crenStart + c * (crenW + crenGap), _roofTopY - crenH, crenW, crenH, "FD");
+    }
+    // Arch over main door
+    doc.setDrawColor(125, 85, 38); doc.setLineWidth(0.55);
+    doc.ellipse(doorX + doorW / 2, evY + evH - doorH - 0.5, doorW * 0.52, doorW * 0.32, "S");
+    // Side pilasters
+    doc.setLineWidth(0.7);
+    doc.line(doorX - 2.5, evY + evH, doorX - 2.5, evY + evH - doorH - 3);
+    doc.line(doorX + doorW + 2.5, evY + evH, doorX + doorW + 2.5, evY + evH - doorH - 3);
+    setFont(doc, 4.5, "italic", [140, 100, 40] as [number,number,number]);
+    doc.text("Haveli Facade — Ornate Parapet & Arched Entry", bldLeft + bldW/2, _roofTopY - crenH - 2, { align: "center" });
+  } else if (template.style === "modern_minimalist" || template.style === "luxury_villa") {
+    // Full-height glazing + metal spandrel band
+    const glX = bldLeft + bldW * 0.22, glW = bldW * 0.56;
+    drawRect(doc, glX, evY + evH - bldH_GF * 0.9, glW, bldH_GF * 0.9, [185, 225, 255], C.dark, 0.3);
+    doc.setDrawColor(110, 160, 210); doc.setLineWidth(0.18);
+    for (let gl = 1; gl < 5; gl++) {
+      const gx = glX + glW * gl / 5;
+      doc.line(gx, evY + evH - bldH_GF * 0.9, gx, evY + evH);
+    }
+    drawRect(doc, bldLeft + 3, evY + evH - bldH_GF - 1.5, bldW - 6, 3, [140, 148, 162], undefined);
+    setFont(doc, 4.5, "italic", C.gray);
+    doc.text("Contemporary: Full-Height Glazing + Metal Spandrel", bldLeft + bldW/2, _roofTopY - 2, { align: "center" });
+  } else if (template.style === "compact_urban") {
+    // Terrace balustrade railing on flat roof
+    const railY = _roofTopY - bldH_Roof * 0.7;
+    doc.setDrawColor(80, 92, 112); doc.setLineWidth(0.35);
+    doc.line(bldLeft, railY, bldLeft + bldW, railY);
+    const railN = 14;
+    for (let r = 0; r <= railN; r++) {
+      doc.line(bldLeft + bldW * r / railN, railY, bldLeft + bldW * r / railN, _roofTopY + bldH_Roof);
+    }
+    setFont(doc, 4.5, "italic", C.gray);
+    doc.text("Flat Roof — Terrace Balustrade Railing", bldLeft + bldW/2, railY - 2, { align: "center" });
+  }
+  // ─────────────────────────────────────────────────────────────────────────────
+
   // Height dimensions
   const hdX = bldLeft + bldW + 4;
   dimensionLine(doc, hdX, evY + evH, hdX, evY + evH - bldH_GF, "10 ft (3.0m) GF", 5, false);

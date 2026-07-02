@@ -74,9 +74,10 @@ router.post("/send-otp", async (req, res) => {
 
     return res.json({
       success: true,
-      message: smsSent ? "OTP sent to your mobile number" : "OTP generated successfully",
+      message: smsSent ? "OTP sent to your mobile number" : "OTP generated (check app for code)",
       sms_sent: smsSent,
-      dev_otp: process.env["NODE_ENV"] !== "production" ? otp : undefined,
+      // Show OTP in response until SMS is fully configured — remove once FAST2SMS_API_KEY is set
+      dev_otp: !smsSent ? otp : undefined,
     });
   } catch (err) {
     console.error(err);

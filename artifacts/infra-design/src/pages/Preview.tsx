@@ -817,7 +817,7 @@ export default function Preview() {
                 <p className="text-sm text-muted-foreground">{template.description}</p>
                 <h3 className="font-semibold flex items-center gap-2 text-foreground"><Home className="w-4 h-4 text-primary" /> Rooms Directory</h3>
                 <div className="space-y-2 mt-2">
-                  {template.rooms.map((r, i) => (
+                  {template.rooms.map((r: { name: string; width: number; length: number; color?: string }, i: number) => (
                     <div key={i} className="flex justify-between items-center p-3 bg-gray-50 rounded-xl border border-gray-100 hover:border-gray-200 transition-colors">
                       <div className="flex items-center gap-3">
                         <div className="w-3 h-3 rounded-full" style={{ backgroundColor: r.color || "#ccc" }}></div>
@@ -923,7 +923,7 @@ export default function Preview() {
                 <div>
                   <h3 className="font-semibold flex items-center gap-2 text-foreground mb-3"><Zap className="w-4 h-4 text-amber-500" /> Electrical Plan</h3>
                   <div className="space-y-2">
-                    {recommendations.electrical.map((el, i) => (
+                    {recommendations.electrical.map((el: { description: string }, i: number) => (
                       <div key={i} className="text-sm p-3 bg-amber-50/50 rounded-xl border border-amber-100 flex items-start gap-3">
                         <div className="w-2 h-2 mt-1.5 rounded-full bg-amber-500 shrink-0"></div>
                         <span className="text-amber-900/80 leading-snug">{el.description}</span>
@@ -935,7 +935,7 @@ export default function Preview() {
                 <div>
                   <h3 className="font-semibold flex items-center gap-2 text-foreground mb-3"><Droplets className="w-4 h-4 text-blue-500" /> Plumbing Routes</h3>
                   <div className="space-y-2">
-                    {recommendations.plumbing.map((pl, i) => (
+                    {recommendations.plumbing.map((pl: { description: string }, i: number) => (
                       <div key={i} className="text-sm p-3 bg-blue-50/50 rounded-xl border border-blue-100 flex items-start gap-3">
                         <div className="w-2 h-2 mt-1.5 rounded-full bg-blue-500 shrink-0"></div>
                         <span className="text-blue-900/80 leading-snug">{pl.description}</span>
@@ -947,7 +947,7 @@ export default function Preview() {
                 <div>
                   <h3 className="font-semibold flex items-center gap-2 text-foreground mb-3"><Layers className="w-4 h-4 text-purple-500" /> Structural Notes</h3>
                   <ul className="list-disc list-inside space-y-1 ml-4 text-sm text-muted-foreground">
-                    {recommendations.structural.map((st, i) => <li key={i}>{st}</li>)}
+                    {recommendations.structural.map((st: string, i: number) => <li key={i}>{st}</li>)}
                   </ul>
                 </div>
               </div>
@@ -994,7 +994,7 @@ export default function Preview() {
                     <div className="mt-6 pt-4 border-t border-border">
                       <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">Material Units</h3>
                       <div className="space-y-2">
-                        {costEstimate.breakdown.map((b, i) => (
+                        {costEstimate.breakdown.map((b: { category: string; amount: string | number; unit: string }, i: number) => (
                           <div key={i} className="flex justify-between text-sm py-1.5 px-2 hover:bg-gray-50 rounded-lg transition-colors">
                             <span className="text-gray-600">{b.category}</span>
                             <span className="font-mono bg-gray-100 px-2 py-0.5 rounded text-xs">{b.amount} {b.unit}</span>

@@ -4,6 +4,7 @@ interface User {
   id: number;
   name: string | null;
   phone: string;
+  email?: string | null;
 }
 
 interface AuthContextType {

@@ -43,6 +43,7 @@ export default function Login() {
       const t = setTimeout(() => setResendTimer((v) => v - 1), 1000);
       return () => clearTimeout(t);
     }
+    return undefined;
   }, [resendTimer]);
 
   const handleRoleSelect = (r: Role) => {

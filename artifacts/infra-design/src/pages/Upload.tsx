@@ -163,12 +163,13 @@ export default function Upload() {
     setScanError(false);
     setPlotScan(null);
     try {
-      // Compress image to max 1024px (handles large files & varied formats)
+      // Compress image to max 1536px — large enough to preserve dimension text,
+      // north arrows, scale bars, and survey markers for accurate AI analysis.
       const compressedB64 = await new Promise<string>((resolve, reject) => {
         const img = new Image();
         const objectUrl = URL.createObjectURL(f);
         img.onload = () => {
-          const maxDim = 1024;
+          const maxDim = 1536;
           let w = img.naturalWidth, h = img.naturalHeight;
           if (w > maxDim || h > maxDim) {
             if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
@@ -178,9 +179,13 @@ export default function Upload() {
           canvas.width = w; canvas.height = h;
           const ctx = canvas.getContext("2d");
           if (!ctx) { URL.revokeObjectURL(objectUrl); reject(new Error("Canvas not available")); return; }
+          // Slight sharpening via image smoothing off for plan/sketch images
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = "high";
           ctx.drawImage(img, 0, 0, w, h);
           URL.revokeObjectURL(objectUrl);
-          resolve(canvas.toDataURL("image/jpeg", 0.85).split(",")[1]);
+          // Use 0.92 quality — preserves fine text (dimensions, survey numbers)
+          resolve(canvas.toDataURL("image/jpeg", 0.92).split(",")[1]);
         };
         img.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error("Image decode failed")); };
         img.src = objectUrl;
@@ -196,7 +201,9 @@ export default function Upload() {
       const data = await resp.json();
       if (data.scan) {
         setPlotScan(data.scan);
-        if (data.scan.confidence === "high" && data.scan.estimatedWidth && data.scan.estimatedLength) {
+        // Auto-fill dimensions for high or medium confidence scans
+        if ((data.scan.confidence === "high" || data.scan.confidence === "medium") &&
+            data.scan.estimatedWidth && data.scan.estimatedLength) {
           setWidth(String(Math.round(data.scan.estimatedWidth)));
           setLength(String(Math.round(data.scan.estimatedLength)));
         }

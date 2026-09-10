@@ -88,8 +88,22 @@ const uploadStore = new Map<
 router.post("/scan-image", async (req, res) => {
   const { imageBase64, mimeType = "image/jpeg" } = req.body as { imageBase64?: string; mimeType?: string };
 
-  if (!imageBase64) {
+  if (typeof imageBase64 !== "string" || imageBase64.length < 100) {
     res.status(400).json({ error: "imageBase64 required" });
+    return;
+  }
+
+  const allowedMimeTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+  if (!allowedMimeTypes.has(mimeType)) {
+    res.status(400).json({ error: "Unsupported image type. Use JPEG, PNG, or WebP." });
+    return;
+  }
+
+  // Accept raw base64 from the client, but also tolerate a data URL from
+  // other clients. Reject oversized requests before spending a vision call.
+  const cleanBase64 = imageBase64.replace(/^data:image\/[a-z+]+;base64,/, "");
+  if (cleanBase64.length > 15_000_000) {
+    res.status(413).json({ error: "Image is too large after compression. Please upload a smaller image." });
     return;
   }
 
@@ -99,39 +113,56 @@ router.post("/scan-image", async (req, res) => {
     return;
   }
 
-  const prompt = `You are ArchAI — an expert architect and civil engineer analyzing a plot/land image.
-Carefully examine this image and extract all spatial, architectural, and contextual information.
-Return ONLY valid JSON — no markdown, no text outside JSON:
+  const prompt = `You are ArchAI's plot-survey vision engine. Act as a senior Indian architect, land surveyor, and civil engineer. Analyze the complete image before answering. This may be a satellite image, site photograph, sanctioned-plan scan, hand sketch, or a low-quality drawing.
 
+ACCURACY PROTOCOL:
+1. First classify the source image and its usable evidence: image type, visible boundary, legible labels, scale bar, dimension arrows, compass/north arrow, road edges, landmarks, and image quality.
+2. Trace the actual plot boundary corner by corner. Distinguish the user's plot from neighboring plots, roads, shadows, vegetation, compound walls, and buildings. Do not treat a roof outline or shadow as a plot boundary.
+3. Read written dimensions, survey numbers, scale bars, and orientation marks carefully. If dimensions are not explicitly visible or tied to a reliable scale/reference, return null rather than guessing from pixels. Never manufacture feet from image proportions.
+4. Establish north only from a visible north arrow/compass or an explicitly labelled map. If north is unavailable, say so and use image-relative labels only; do not assume the top of the image is north.
+5. Identify road access from visible road surface, labels, curb/edge, or a clear access lane. Count road-facing sides only when supported by evidence.
+6. For each conclusion, use calibrated uncertainty. Use high confidence only when boundary/orientation/dimensions are clearly supported, medium when some evidence exists, and low when the image is ambiguous.
+7. Separate observed facts from professional recommendations. Vastu observations are advisory and must never override measured geometry, local by-laws, geotechnical testing, or a licensed professional's design.
+8. Look for Indian site clues: survey stones, boundary pillars, compound walls, utility poles, drainage, benchmark levels, road widths, plot numbers, handwritten dimensions, north arrows, and common feet/metre notation.
+
+Return ONLY valid JSON matching this structure. Use null for unknown numbers, empty arrays for no reliable items, and "not visible" when a text field cannot be established from the image. Do not include markdown or comments:
 {
-  "plotShape": "<rectangular/square/irregular/L-shaped/triangular/trapezoidal/corner>",
-  "estimatedWidth": <number in feet — best estimate or null>,
-  "estimatedLength": <number in feet — best estimate or null>,
+  "plotShape": "<rectangular/square/irregular/L-shaped/triangular/trapezoidal/corner/unknown>",
+  "estimatedWidth": <number in feet or null>,
+  "estimatedLength": <number in feet or null>,
+  "estimatedAreaSqFt": <number or null>,
   "confidence": "<high/medium/low>",
-  "roadFacing": "<North/South/East/West/Corner plot — which side has road access>",
-  "numberOfRoadSides": <1, 2, or 3 — how many sides face a road>,
+  "dimensionConfidence": "<high/medium/low/none>",
+  "dimensionBasis": "<explicit-label/scale-bar/survey-reference/known-object/proportional-estimate/cannot-determine>",
+  "dimensionEvidence": "<quote or describe the exact visible dimension, scale, or reference used; do not invent>",
+  "roadFacing": "<North/South/East/West/NE/NW/SE/SW/Corner/unknown>",
+  "northSource": "<visible-north-arrow/compass/map-label/inferred-from-context/not-visible>",
+  "numberOfRoadSides": <integer 0 to 3>,
+  "boundaryConfidence": "<high/medium/low>",
+  "boundaryDescription": "<how the plot boundary was identified and any ambiguous edges>",
   "surroundings": {
-    "north": "<road/compound wall/open plot/building/other>",
-    "south": "<road/compound wall/open plot/building/other>",
-    "east": "<road/compound wall/open plot/building/other>",
-    "west": "<road/compound wall/open plot/building/other>"
+    "north": "<road/compound wall/open plot/building/vegetation/water/other/unknown>",
+    "south": "<road/compound wall/open plot/building/vegetation/water/other/unknown>",
+    "east": "<road/compound wall/open plot/building/vegetation/water/other/unknown>",
+    "west": "<road/compound wall/open plot/building/vegetation/water/other/unknown>"
   },
-  "existingStructures": "<describe any existing buildings, compound walls, or structures visible>",
-  "vegetation": "<trees, gardens, open areas visible>",
-  "topography": "<flat/gently sloped/steeply sloped/undulating>",
-  "soilVisible": "<soil color/type if visible — e.g. red laterite, black cotton, sandy>",
-  "imageType": "<satellite/aerial/site-photo/blueprint/sketch/hand-drawn>",
-  "vastuObservation": "<initial Vastu assessment — plot shape suitability, road facing, recommendations>",
+  "visibleLabels": ["<legible text, survey number, dimension, or map label>"],
+  "existingStructures": "<buildings, compound walls, gates, utilities, or other structures actually visible>",
+  "vegetation": "<trees, gardens, crops, or open areas actually visible>",
+  "topography": "<flat/gently sloped/steeply sloped/undulating/unknown>",
+  "soilVisible": "<soil color/type only if visually supported; otherwise not visible>",
+  "imageType": "<satellite/aerial/site-photo/blueprint/sketch/hand-drawn/mixed/unknown>",
+  "imageQuality": "<excellent/good/fair/poor>",
+  "vastuObservation": "<cautious initial observation based only on verified orientation and shape, or orientation not available>",
   "keyObservations": [
-    "<observation 1 — most important finding>",
-    "<observation 2>",
-    "<observation 3>"
+    "<most important verified observation>",
+    "<second verified observation>",
+    "<third verified observation>"
   ],
-  "dimensionBasis": "<scale-bar/reference-vehicle/reference-building/google-maps-estimate/cannot-determine>",
-  "recommendedEntrance": "<recommended main entrance direction based on road facing and Vastu>",
-  "plotSuitability": "<excellent/good/average/needs-attention — overall suitability for construction>",
-  "warnings": ["<concern 1 about this plot if any>"],
-  "aiSuggestion": "<one practical suggestion for this specific plot based on what you observe>"
+  "recommendedEntrance": "<direction or side, only if road access and orientation support it; otherwise needs site planning>",
+  "plotSuitability": "<excellent/good/average/needs-attention/insufficient-evidence>",
+  "warnings": ["<specific uncertainty, access, drainage, boundary, slope, or documentation concern>"],
+  "aiSuggestion": "<one practical next action, such as confirming dimensions with a survey or uploading a clearer plan>"
 }`;
 
   try {
@@ -143,11 +174,15 @@ Return ONLY valid JSON — no markdown, no text outside JSON:
         body: JSON.stringify({
           contents: [{
             parts: [
-              { inline_data: { mime_type: mimeType, data: imageBase64 } },
+              { inline_data: { mime_type: mimeType, data: cleanBase64 } },
               { text: prompt },
             ],
           }],
-          generationConfig: { maxOutputTokens: 1024, temperature: 0.1 },
+          generationConfig: {
+            maxOutputTokens: 2048,
+            temperature: 0.05,
+            responseMimeType: "application/json",
+          },
         }),
       }
     );
@@ -166,16 +201,49 @@ Return ONLY valid JSON — no markdown, no text outside JSON:
 
     let scan: Record<string, unknown>;
     try {
-      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-      scan = JSON.parse(jsonMatch ? jsonMatch[0] : rawText);
+      // JSON mode normally returns a clean object. The boundary extraction
+      // keeps the endpoint resilient to a provider-side fenced response.
+      const cleanedText = rawText.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+      const firstBrace = cleanedText.indexOf("{");
+      const lastBrace = cleanedText.lastIndexOf("}");
+      const jsonText = firstBrace >= 0 && lastBrace > firstBrace
+        ? cleanedText.slice(firstBrace, lastBrace + 1)
+        : cleanedText;
+      const parsed = JSON.parse(jsonText) as unknown;
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error("Vision response was not a JSON object");
+      }
+      scan = parsed as Record<string, unknown>;
     } catch {
       scan = {
-        plotShape: "rectangular",
-        imageType: "photo",
+        plotShape: "unknown",
+        estimatedWidth: null,
+        estimatedLength: null,
+        estimatedAreaSqFt: null,
+        imageType: "unknown",
         confidence: "low",
-        keyObservations: ["Image analyzed but structured extraction failed — please verify dimensions manually"],
-        warnings: ["Auto-scan had partial results — manual dimension entry recommended"],
+        dimensionConfidence: "none",
+        dimensionBasis: "cannot-determine",
+        keyObservations: ["The image could not be converted into a reliable structured survey result."],
+        warnings: ["Manual dimensions are required. Upload a clearer image with a visible scale or labelled boundaries."],
       };
+    }
+
+    // Never pass an invalid dimension into the design form. The model must
+    // provide both dimensions and a reliable basis before they are trusted.
+    const width = typeof scan.estimatedWidth === "number" ? scan.estimatedWidth : null;
+    const length = typeof scan.estimatedLength === "number" ? scan.estimatedLength : null;
+    const dimensionConfidence = scan.dimensionConfidence;
+    const dimensionBasis = scan.dimensionBasis;
+    if (
+      width == null || length == null ||
+      !Number.isFinite(width) || !Number.isFinite(length) ||
+      width <= 0 || length <= 0 ||
+      dimensionConfidence === "none" ||
+      dimensionBasis === "cannot-determine"
+    ) {
+      scan.estimatedWidth = null;
+      scan.estimatedLength = null;
     }
 
     res.json({ success: true, scan });

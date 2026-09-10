@@ -11,7 +11,12 @@ interface PlotScan {
   plotShape?: string;
   estimatedWidth?: number | null;
   estimatedLength?: number | null;
+  estimatedAreaSqFt?: number | null;
   confidence?: string;
+  dimensionConfidence?: string;
+  dimensionBasis?: string;
+  dimensionEvidence?: string;
+  boundaryConfidence?: string;
   roadFacing?: string;
   numberOfRoadSides?: number;
   surroundings?: { north?: string; south?: string; east?: string; west?: string };
@@ -179,7 +184,7 @@ export default function Upload() {
           canvas.width = w; canvas.height = h;
           const ctx = canvas.getContext("2d");
           if (!ctx) { URL.revokeObjectURL(objectUrl); reject(new Error("Canvas not available")); return; }
-          // Slight sharpening via image smoothing off for plan/sketch images
+          // Preserve detail while resizing plan/sketch images.
           ctx.imageSmoothingEnabled = true;
           ctx.imageSmoothingQuality = "high";
           ctx.drawImage(img, 0, 0, w, h);
@@ -201,8 +206,11 @@ export default function Upload() {
       const data = await resp.json();
       if (data.scan) {
         setPlotScan(data.scan);
-        // Auto-fill dimensions for high or medium confidence scans
-        if ((data.scan.confidence === "high" || data.scan.confidence === "medium") &&
+        // Only auto-fill dimensions when the vision model has measurement
+        // evidence, not when it has inferred proportions from pixels.
+        const trustedDimensionBasis = ["explicit-label", "scale-bar", "survey-reference", "known-object"];
+        if (data.scan.dimensionConfidence === "high" &&
+            trustedDimensionBasis.includes(data.scan.dimensionBasis) &&
             data.scan.estimatedWidth && data.scan.estimatedLength) {
           setWidth(String(Math.round(data.scan.estimatedWidth)));
           setLength(String(Math.round(data.scan.estimatedLength)));
@@ -335,6 +343,7 @@ export default function Upload() {
                       {plotScan.roadFacing && <div><span className="text-white/50">Road:</span> <span className="font-semibold">{plotScan.roadFacing}</span></div>}
                       {plotScan.topography && <div><span className="text-white/50">Terrain:</span> <span className="font-semibold capitalize">{plotScan.topography}</span></div>}
                       {plotScan.recommendedEntrance && <div><span className="text-white/50">Entry:</span> <span className="font-semibold">{plotScan.recommendedEntrance}</span></div>}
+                      {plotScan.dimensionBasis && <div><span className="text-white/50">Dimensions:</span> <span className="font-semibold">{plotScan.dimensionBasis.replaceAll("-", " ")}</span></div>}
                     </div>
                     {plotScan.keyObservations?.[0] && (
                       <p className="text-[11px] text-white/70 flex items-start gap-1.5">
@@ -342,11 +351,16 @@ export default function Upload() {
                         {plotScan.keyObservations[0]}
                       </p>
                     )}
-                    {plotScan.estimatedWidth && plotScan.estimatedLength && plotScan.confidence === "high" && (
+                    {plotScan.estimatedWidth && plotScan.estimatedLength && plotScan.dimensionConfidence === "high" && (
                       <div className="bg-primary/20 border border-primary/30 rounded-xl px-3 py-1.5 text-xs flex items-center gap-2">
                         <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0" />
                         <span>Dimensions auto-filled: <strong>{Math.round(plotScan.estimatedWidth)} × {Math.round(plotScan.estimatedLength)} ft</strong></span>
                       </div>
+                    )}
+                    {plotScan.dimensionEvidence && plotScan.dimensionConfidence !== "high" && (
+                      <p className="text-[11px] text-amber-200/90">
+                        Verify dimensions manually: {plotScan.dimensionEvidence}
+                      </p>
                     )}
                   </div>
                 )}

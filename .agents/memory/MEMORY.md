@@ -1,2 +1,3 @@
 - [ArchAI Expert Brain Upgrade](archai-expert-brain.md) — PhD-level system prompt covers IS codes, NBC 2016, structural/MEP/Vastu/BOQ/sustainability; 3 new API endpoints added
 - [ArchAI CAD Drawing Engine](archai-cad-engine.md) — generateCAD.ts improvements: chain dims fixed, wall thickness, room refs, rebar details; TS errors cleared; lib dist rebuilt
+- [ArchAI Plot Vision](archai-plot-vision.md) — only trust AI dimensions when a visible scale, label, survey reference, or known object supports them

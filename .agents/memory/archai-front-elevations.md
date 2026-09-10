@@ -8,4 +8,11 @@ Use generative image editing with the uploaded plot image as site context, plus 
 
 **Why:** A CNN trained on an unspecified house-image corpus would need a curated, licensed, plot-conditioned dataset and a separate training/serving pipeline. The existing image-generation integration can provide useful plot-specific concept studies immediately.
 
-**How to apply:** Prompts must constrain structure, setbacks, parking/access, shading, service zones, and Indian construction plausibility. Label every result as a concept study requiring architect/engineer review; never present it as a permit or construction drawing.
+**How to apply:** Prompts must constrain structure, setbacks, parking/access, shading, service zones, and Indian construction plausibility. Present each result as a self-build facade option with a builder brief, materials, budget tier, and site checks; do not make users arrange an architect consultation. Keep statutory approval, measured site data, and structural/soil safety checks explicit because AI imagery cannot certify them.
+
+## Provider fallback
+When the built-in AI provider is unavailable, direct OpenAI image generation can use the securely stored `OPENAI_API_KEY`. Prefer the direct key when present and use native multipart fetch for image edits because the SDK transport can reset on image uploads in this runtime. Show a specific no-credit message when OpenAI returns HTTP 429/insufficient quota.
+
+**Why:** The target users need a practical self-service facade decision without paying for an architect, but the product must still be honest about measurements, approvals, and structural safety. The built-in provider may also be unavailable without an account upgrade.
+
+**How to apply:** Keep the page focused on actionable choices and local contractor execution. Do not label facade options as permit or stamped drawings, and do not hide the remaining site checks behind a generic architect referral.

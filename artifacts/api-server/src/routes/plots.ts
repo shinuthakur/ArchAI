@@ -436,7 +436,24 @@ Generate a polished architectural front-elevation concept image. Make the result
     if (elevations.length === 0) {
       const firstRejected = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
       console.error("Front elevation generation failed:", firstRejected?.reason);
-      res.status(502).json({ error: "Front elevation generation failed. Please try again." });
+      const providerMessage = firstRejected?.reason instanceof Error
+        ? firstRejected.reason.message
+        : String(firstRejected?.reason ?? "");
+      if (
+        providerMessage.includes("no credits remaining") ||
+        providerMessage.includes("insufficient_quota") ||
+        (firstRejected?.reason && typeof firstRejected.reason === "object" && "status" in firstRejected.reason && firstRejected.reason.status === 429)
+      ) {
+        res.status(402).json({
+          error: "IMAGE_PROVIDER_NO_CREDITS",
+          message: "Image generation needs available OpenAI API credits. Add image/API credit to the connected OpenAI account, then choose Generate again.",
+        });
+        return;
+      }
+      res.status(502).json({
+        error: "FRONT_ELEVATION_GENERATION_FAILED",
+        message: "The front-elevation package could not be generated right now. Try again in a moment.",
+      });
       return;
     }
 

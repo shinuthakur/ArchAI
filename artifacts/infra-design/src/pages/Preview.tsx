@@ -14,6 +14,7 @@ import { ThreeScene } from "@/components/viewer/ThreeScene";
 import { formatCurrency } from "@/lib/utils";
 import { generateCADReport } from "@/lib/generateCAD";
 import FloorPlanEditor, { type EditorRoom } from "@/components/editor/FloorPlanEditor";
+import { FrontElevationGallery } from "@/components/viewer/FrontElevationGallery";
 
 type AnalysisData = {
   spaceScore: number;
@@ -644,7 +645,7 @@ export default function Preview() {
     chettinad_mansion:    `${import.meta.env.BASE_URL}images/home-chettinad-mansion.png`,
   };
 
-  const [viewMode, setViewMode] = useState<"render" | "3d" | "2d">("render");
+  const [viewMode, setViewMode] = useState<"render" | "elevation" | "3d" | "2d">("render");
   const [activeTab, setActiveTab] = useState<"rooms" | "infra" | "cost">("rooms");
   const [analysisData, setAnalysisData] = useState<AnalysisData | null>(null);
   const [cadExporting, setCadExporting] = useState(false);
@@ -652,6 +653,19 @@ export default function Preview() {
   // Editable rooms for the 2D floor plan editor
   const [editableRooms, setEditableRooms] = useState<EditorRoom[]>([]);
   const [baseRooms, setBaseRooms]         = useState<EditorRoom[]>([]);
+
+  const storedPlotScan = useMemo<Record<string, unknown> | null>(() => {
+    try {
+      const raw = sessionStorage.getItem("archai_plot_scan_pending");
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as unknown;
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+        ? parsed as Record<string, unknown>
+        : null;
+    } catch {
+      return null;
+    }
+  }, [uploadId]);
 
   // Initialise editable rooms once data is loaded (or template changes)
   useEffect(() => {
@@ -676,24 +690,18 @@ export default function Preview() {
     setCadExporting(true);
     try {
       // Read plot scan from sessionStorage (set during upload)
-      let plotScan = null;
-      try {
-        const raw = sessionStorage.getItem("archai_plot_scan_pending");
-        if (raw) plotScan = JSON.parse(raw);
-      } catch { /* ok */ }
-
       generateCADReport({
         template: (liveTemplate ?? data.template) as any,
         soilData: (data as any).soilData ?? null,
         geoData: (data as any).geoData ?? null,
         recommendations: data.recommendations as any,
         analysisData: analysisData ?? null,
-        plotScan,
+        plotScan: storedPlotScan,
       });
     } finally {
       setTimeout(() => setCadExporting(false), 800);
     }
-  }, [data, liveTemplate, analysisData]);
+  }, [data, liveTemplate, analysisData, storedPlotScan]);
 
   if (isLoading) {
     return (
@@ -748,6 +756,9 @@ export default function Preview() {
           <div className="bg-gray-100 p-1 rounded-lg flex items-center text-sm font-medium mr-2">
             <button onClick={() => setViewMode("render")} className={`px-3 py-1.5 rounded-md transition-all ${viewMode === "render" ? "bg-white shadow-sm text-primary" : "text-muted-foreground hover:text-foreground"}`}>
               AI Render
+            </button>
+            <button onClick={() => setViewMode("elevation")} className={`px-3 py-1.5 rounded-md transition-all ${viewMode === "elevation" ? "bg-white shadow-sm text-primary" : "text-muted-foreground hover:text-foreground"}`}>
+              Front Elevations
             </button>
             <button onClick={() => setViewMode("3d")} className={`px-3 py-1.5 rounded-md transition-all ${viewMode === "3d" ? "bg-white shadow-sm text-primary" : "text-muted-foreground hover:text-foreground"}`}>
               3D Blueprint
@@ -1098,6 +1109,21 @@ export default function Preview() {
                 />
               </div>
             </div>
+          )}
+
+          {viewMode === "elevation" && (
+            <main className="absolute inset-0 z-10 overflow-y-auto bg-[#f3f0eb] p-4 sm:p-7 custom-scrollbar">
+              <div className="mx-auto max-w-6xl pb-8">
+                <FrontElevationGallery
+                  uploadId={uploadId}
+                  plotWidth={template.plotWidth}
+                  plotLength={template.plotLength}
+                  plotStyle={template.style}
+                  geoData={geoData ?? undefined}
+                  plotScan={storedPlotScan}
+                />
+              </div>
+            </main>
           )}
 
           {/* 3D view hint */}

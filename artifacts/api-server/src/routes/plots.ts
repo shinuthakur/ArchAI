@@ -19,7 +19,7 @@ async function callGemini(prompt: string, maxTokens = 4096): Promise<string> {
   if (!GEMINI_KEY) throw new Error("GEMINI_API_KEY not configured");
 
   const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_KEY}`,
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=${GEMINI_KEY}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -167,7 +167,7 @@ Return ONLY valid JSON matching this structure. Use null for unknown numbers, em
 
   try {
     const geminiRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_KEY}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=${GEMINI_KEY}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -291,6 +291,131 @@ router.post("/upload", upload.single("image"), (req, res) => {
     plotStyle,
     tier,
   });
+});
+
+// ─── FRONT ELEVATION CONCEPT GENERATOR ───────────────────────────────────────
+router.post("/:uploadId/front-elevations", async (req, res) => {
+  const { uploadId } = req.params;
+  const record = uploadStore.get(uploadId);
+
+  if (!record) {
+    res.status(404).json({ error: "NOT_FOUND", message: "Upload not found. Please upload again." });
+    return;
+  }
+
+  const body = req.body as { count?: unknown; plotScan?: unknown };
+  const requestedCount = Number(body.count);
+  const count = Number.isFinite(requestedCount)
+    ? Math.min(Math.max(Math.round(requestedCount), 1), 5)
+    : 4;
+  const plotScan = body.plotScan && typeof body.plotScan === "object" && !Array.isArray(body.plotScan)
+    ? body.plotScan as Record<string, unknown>
+    : {};
+
+  const template = generateDynamicTemplate(record.plotWidth, record.plotLength, record.plotStyle);
+  const roomProgram = template.rooms.slice(0, 10).map((room) => room.name).join(", ");
+  const sourceImagePath = record.filename !== "no-image"
+    ? path.join(uploadDir, record.filename)
+    : null;
+  const hasSourceImage = Boolean(sourceImagePath && fs.existsSync(sourceImagePath));
+
+  const directions = [
+    {
+      style: "contemporary-indian",
+      title: "Contemporary Indian",
+      intent: "A balanced contemporary Indian home with clean plaster planes, a shaded balcony or sit-out, warm local stone, deep window reveals, and a practical family entry.",
+    },
+    {
+      style: "climate-responsive",
+      title: "Climate Responsive",
+      intent: `A climate-responsive facade for ${record.climate}: strong horizontal sunshades, cross-ventilated openings, protected windows, a shaded entrance, and region-appropriate materials.`,
+    },
+    {
+      style: "regional-vernacular",
+      title: "Regional Vernacular",
+      intent: `A refined regional Indian interpretation for ${record.geoRegion}${record.geoState ? `, ${record.geoState}` : ""}, using locally believable proportions, roof language, screens, and materials without becoming decorative or impractical.`,
+    },
+    {
+      style: "modern-premium",
+      title: "Modern Premium",
+      intent: "A premium but buildable compact-home facade with disciplined massing, one strong material accent, a carefully framed balcony, concealed services, and a clear car/pedestrian entry.",
+    },
+    {
+      style: "cost-conscious",
+      title: "Cost Conscious",
+      intent: "A cost-conscious elevation using a simple structural grid, repeated window modules, economical plaster and paint, limited cladding, and details that local contractors can execute reliably.",
+    },
+  ];
+
+  try {
+    const { editImages, generateImageBuffer } = await import("@workspace/integrations-openai-ai-server");
+    const commonBrief = `This is a concept front elevation for a real Indian residence.
+Plot: ${record.plotWidth} ft frontage × ${record.plotLength} ft depth.
+Plot shape from scan: ${String(plotScan.plotShape ?? "not verified")}.
+Road-facing side: ${String(plotScan.roadFacing ?? "not verified")}.
+Number of road sides: ${String(plotScan.numberOfRoadSides ?? "not verified")}.
+Climate: ${record.climate}. Region: ${record.geoRegion}${record.geoState ? `, ${record.geoState}` : ""}.
+Soil context: ${record.soilType}.
+Likely room program: ${roomProgram}.
+Visible site context: ${String(plotScan.existingStructures ?? "not verified")}.
+Topography: ${String(plotScan.topography ?? "not verified")}.
+
+Design constraints:
+- Treat the supplied plot image as site context, not as a floor plan unless it clearly is one.
+- Respect the exact frontage and depth; create a facade that can fit this plot and the stated room program.
+- Keep columns, beams, balcony slabs, stairs, windows, parapets, rainwater outlets, and service zones structurally plausible.
+- Resolve a usable vehicle gate and pedestrian entry on the road-facing edge.
+- Use realistic Indian residential construction, not a fantasy mansion or a generic global villa.
+- Do not add impossible cantilevers, unsupported floating rooms, excessive glazing, or details that conflict with a compact plot.
+- Show a straight-on front architectural visualization in a wide 3:2 composition, at eye level, with the complete building visible.
+- Do not show a floor plan, aerial view, side view, interior, people, cars covering the facade, written dimensions, signage, watermark, logo, or illegible text.
+- This is a concept image, not a stamped construction drawing.`;
+
+    const jobs = directions.slice(0, count).map(async (direction, index) => {
+      const prompt = `${commonBrief}
+
+Facade direction: ${direction.title}.
+Design intent: ${direction.intent}
+
+Generate a polished architectural front-elevation concept image. Make the result materially specific, calm, and buildable. Keep the facade composition different from the other directions through its massing, shading, material balance, and opening rhythm, while retaining the same plot constraints.`;
+
+      const imageBuffer = hasSourceImage
+        ? await editImages([sourceImagePath!], prompt, undefined, "1536x1024")
+        : await generateImageBuffer(prompt, "1536x1024");
+
+      return {
+        id: `${uploadId}-elevation-${index + 1}`,
+        title: direction.title,
+        style: direction.style,
+        designIntent: direction.intent,
+        buildabilityNotes: `Sized for a ${record.plotWidth} ft frontage and ${record.plotLength} ft plot depth. Confirm setbacks, structural spans, parking geometry, drainage, and local approval requirements before construction.`,
+        imageDataUrl: `data:image/png;base64,${imageBuffer.toString("base64")}`,
+      };
+    });
+
+    const results = await Promise.allSettled(jobs);
+    const elevations = results
+      .filter((result): result is PromiseFulfilledResult<Awaited<(typeof jobs)[number]>> => result.status === "fulfilled")
+      .map((result) => result.value);
+
+    if (elevations.length === 0) {
+      const firstRejected = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
+      console.error("Front elevation generation failed:", firstRejected?.reason);
+      res.status(502).json({ error: "Front elevation generation failed. Please try again." });
+      return;
+    }
+
+    res.json({
+      success: true,
+      uploadId,
+      generatedCount: elevations.length,
+      requestedCount: count,
+      elevations,
+    });
+  } catch (err) {
+    console.error("Front elevation generator error:", err);
+    res.status(500).json({ error: "Front elevation generation is unavailable right now." });
+  }
 });
 
 router.get("/:uploadId/design", (req, res) => {

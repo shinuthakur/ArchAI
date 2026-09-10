@@ -35,7 +35,8 @@ export async function generateImageBuffer(
 export async function editImages(
   imageFiles: string[],
   prompt: string,
-  outputPath?: string
+  outputPath?: string,
+  size: "1024x1024" | "1536x1024" | "1024x1536" = "1536x1024"
 ): Promise<Buffer> {
   const images = await Promise.all(
     imageFiles.map((file) =>
@@ -49,6 +50,7 @@ export async function editImages(
     model: "gpt-image-1",
     image: images,
     prompt,
+    size,
   });
 
   const imageBase64 = response.data[0]?.b64_json ?? "";

@@ -2,14 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowUpRight,
   Check,
+  CheckCircle2,
+  ClipboardCheck,
   Download,
   Expand,
   Eye,
-  HardHat,
   ImageOff,
   Info,
-  MapPin,
-  Maximize2,
   RefreshCw,
   Ruler,
   TriangleAlert,
@@ -21,6 +20,11 @@ type FrontElevation = {
   title: string;
   style: string;
   designIntent: string;
+  executionSummary: string;
+  facadeSystem: string;
+  openings: string;
+  materials: string;
+  costTier: string;
   buildabilityNotes: string;
   imageDataUrl: string;
 };
@@ -58,10 +62,15 @@ function normaliseElevation(value: unknown, index: number): FrontElevation | nul
     id: asText(value.id, `elevation-${index + 1}`),
     title: asText(value.title, `Concept ${String(index + 1).padStart(2, "0")}`),
     style: asText(value.style, "Residential study"),
-    designIntent: asText(value.designIntent, "A considered front elevation study for this plot."),
+    designIntent: asText(value.designIntent, "A plot-specific front elevation for this home."),
+    executionSummary: asText(value.executionSummary, "A practical facade direction sized around this plot and family home."),
+    facadeSystem: asText(value.facadeSystem, "Simple RCC frame with masonry infill, a protected entrance, and a regular parapet."),
+    openings: asText(value.openings, "Use repeated window sizes and protect openings from direct sun and rain."),
+    materials: asText(value.materials, "Use locally available exterior paint, standard windows, and durable metalwork."),
+    costTier: asText(value.costTier, "Family budget"),
     buildabilityNotes: asText(
       value.buildabilityNotes,
-      "Review proportions, materials, structure, and local approvals with your architect or engineer.",
+      "Measure the actual wall, finished floor level, drainage, and service points before ordering materials.",
     ),
     imageDataUrl,
   };
@@ -76,7 +85,7 @@ function formatStyle(style: string): string {
 function getErrorMessage(value: unknown): string {
   if (isRecord(value) && typeof value.message === "string") return value.message;
   if (isRecord(value) && typeof value.error === "string") return value.error;
-  return "The concept studies could not be generated right now.";
+  return "The front-elevation package could not be generated right now.";
 }
 
 function downloadElevation(elevation: FrontElevation) {
@@ -91,7 +100,7 @@ function downloadElevation(elevation: FrontElevation) {
 
 function ElevationSkeleton() {
   return (
-    <div className="grid grid-cols-1 gap-5 md:grid-cols-2" aria-label="Loading front elevation studies">
+    <div className="grid grid-cols-1 gap-5 md:grid-cols-2" aria-label="Loading front elevation options">
       {[0, 1, 2, 3].map((item) => (
         <div
           key={item}
@@ -135,7 +144,7 @@ function ElevationCard({
             Study {String(index + 1).padStart(2, "0")}
           </span>
           <span className="bg-[#302e2a]/85 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.13em] text-[#f8f4ec] backdrop-blur-sm">
-            Concept
+            Plot fit
           </span>
         </div>
         <div className="absolute inset-x-0 bottom-0 flex justify-end gap-2 bg-gradient-to-t from-[#211f1c]/75 to-transparent p-4 pt-12 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100">
@@ -176,10 +185,22 @@ function ElevationCard({
           </button>
         </div>
         <p className="text-sm leading-relaxed text-[#625b53]">{elevation.designIntent}</p>
+        <div className="mt-4 rounded-xl border border-[#eadfd1] bg-[#f7f1e8] p-3.5">
+          <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.13em] text-[#795d49]">
+            <CheckCircle2 className="h-3.5 w-3.5 text-[#b66a43]" />
+            Why this works
+          </div>
+          <p className="text-xs leading-relaxed text-[#625b53]">{elevation.executionSummary}</p>
+        </div>
+        <div className="mt-3 grid gap-2 text-xs leading-relaxed text-[#756c64]">
+          <p><span className="font-semibold text-[#51483f]">Structure:</span> {elevation.facadeSystem}</p>
+          <p><span className="font-semibold text-[#51483f]">Openings:</span> {elevation.openings}</p>
+          <p><span className="font-semibold text-[#51483f]">Materials:</span> {elevation.materials}</p>
+        </div>
         <div className="mt-4 border-t border-dashed border-stone-200 pt-3">
-          <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.13em] text-[#88796a]">
-            <Ruler className="h-3.5 w-3.5" />
-            Buildability note
+          <div className="mb-1.5 flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-[0.13em] text-[#88796a]">
+            <span className="inline-flex items-center gap-1.5"><Ruler className="h-3.5 w-3.5" /> Family budget</span>
+            <span className="rounded-full bg-[#fff1e9] px-2 py-1 text-[#b95435]">{elevation.costTier}</span>
           </div>
           <p className="text-xs leading-relaxed text-[#756c64]">{elevation.buildabilityNotes}</p>
         </div>
@@ -195,8 +216,8 @@ function EmptyState({ onGenerate }: { onGenerate: () => void }) {
         <ImageOff className="h-7 w-7" />
       </div>
       <h3 className="font-display text-2xl font-semibold text-[#302e2a]">No studies came back</h3>
-      <p className="mt-2 max-w-md text-sm leading-relaxed text-[#70675e]">
-        The design brief is ready, but the elevation set was empty. Run the study once more to create a fresh set of façade directions.
+       <p className="mt-2 max-w-md text-sm leading-relaxed text-[#70675e]">
+         The plot brief is ready, but the front-elevation options were empty. Generate the set again to continue.
       </p>
       <button
         type="button"
@@ -204,7 +225,7 @@ function EmptyState({ onGenerate }: { onGenerate: () => void }) {
         className="mt-6 inline-flex items-center gap-2 rounded-full bg-[#302e2a] px-5 py-2.5 text-sm font-semibold text-[#fbf7ef] transition-colors hover:bg-[#514a43] focus:outline-none focus:ring-2 focus:ring-[#d36c47] focus:ring-offset-2"
       >
         <RefreshCw className="h-4 w-4" />
-        Generate studies
+         Generate options
       </button>
     </div>
   );
@@ -235,7 +256,7 @@ export function FrontElevationGallery({
     setIsRegenerating(true);
 
     try {
-      const body: { count: number; plotScan?: Record<string, unknown> } = { count: 4 };
+      const body: { count: number; plotScan?: Record<string, unknown> } = { count: 5 };
       if (plotScan) body.plotScan = plotScan;
 
       const response = await fetch(
@@ -256,7 +277,7 @@ export function FrontElevationGallery({
       setElevations(rawElevations.map(normaliseElevation).filter((item): item is FrontElevation => item !== null));
       setState("ready");
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "The concept studies could not be generated right now.");
+      setErrorMessage(error instanceof Error ? error.message : "The front-elevation package could not be generated right now.");
       setState("error");
     } finally {
       setIsRegenerating(false);
@@ -277,7 +298,7 @@ export function FrontElevationGallery({
   }, [selectedElevation]);
 
   const headerMeta = [plotStyle || "Residential", locationLabel].filter(Boolean).join(" · ");
-  const isPartial = state === "ready" && elevations.length > 0 && elevations.length < 4;
+  const isPartial = state === "ready" && elevations.length > 0 && elevations.length < 5;
 
   return (
     <section className="relative overflow-hidden rounded-[1.75rem] border border-stone-200/90 bg-[#fbfaf7] text-[#302e2a] shadow-[0_20px_60px_rgba(78,61,44,0.08)]">
@@ -288,7 +309,7 @@ export function FrontElevationGallery({
           <div>
             <div className="mb-3 flex items-center gap-2 text-[#c45f3d]">
               <span className="h-px w-8 bg-[#d36c47]" />
-              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em]">Elevation studies / 01</span>
+               <span className="font-mono text-[10px] font-bold uppercase tracking-[0.2em]">Self-build facade planner / 01</span>
             </div>
             <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
               <h2 className="font-display text-3xl font-semibold tracking-[-0.03em] text-[#302e2a] sm:text-4xl">
@@ -296,19 +317,19 @@ export function FrontElevationGallery({
               </h2>
               <span className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-[#e3d8c9] bg-[#f7f0e5] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#766555]">
                 <Check className="h-3 w-3 text-[#b66a43]" />
-                4 directions
+                 5 options
               </span>
             </div>
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#70675e]">
-              A curated set of façade directions for a {plotWidth} × {plotLength} ft plot. Use these as a conversation starter with your architect, not as construction drawings.
+             <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#70675e]">
+               Five practical front-elevation options for your {plotWidth} × {plotLength} ft plot, with a builder brief, material direction, and family-budget guidance for each.
             </p>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <div className="hidden items-center gap-2 border-r border-stone-200 pr-4 sm:flex">
+             <div className="hidden items-center gap-2 border-r border-stone-200 pr-4 sm:flex">
               <Ruler className="h-4 w-4 text-[#b66a43]" />
               <div>
-                <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-[#988979]">Plot brief</p>
+               <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-[#988979]">Your plot brief</p>
                 <p className="text-xs font-semibold text-[#51483f]">{headerMeta}</p>
               </div>
             </div>
@@ -326,15 +347,15 @@ export function FrontElevationGallery({
       </header>
 
       <div className="relative px-5 py-6 sm:px-8 sm:py-8">
-        <div className="mb-6 flex flex-col gap-4 rounded-2xl border border-[#eadfd1] bg-[#f7f1e8] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+         <div className="mb-6 flex flex-col gap-4 rounded-2xl border border-[#eadfd1] bg-[#f7f1e8] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div className="flex items-start gap-3">
             <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#fff9f0] text-[#bf6845]">
-              <HardHat className="h-4 w-4" />
+               <ClipboardCheck className="h-4 w-4" />
             </div>
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.1em] text-[#795d49]">Concept work, not a permit set</p>
+               <p className="text-xs font-bold uppercase tracking-[0.1em] text-[#795d49]">Your self-build front package</p>
               <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[#766b61]">
-                These images explore massing, openings, shading, and material character. An architect or structural engineer must turn the selected direction into site-verified construction drawings.
+                 Choose the look that fits your family and budget. Each option includes practical facade instructions. Before work starts, re-measure the site and check your town’s setback, height, drainage, and utility rules.
               </p>
             </div>
           </div>
@@ -348,7 +369,7 @@ export function FrontElevationGallery({
             <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-[#fce4da] text-[#c45f3d]">
               <TriangleAlert className="h-6 w-6" />
             </div>
-            <h3 className="font-display text-2xl font-semibold text-[#49352d]">The study needs another pass</h3>
+            <h3 className="font-display text-2xl font-semibold text-[#49352d]">The package needs another pass</h3>
             <p className="mt-2 max-w-md text-sm leading-relaxed text-[#7f6257]">
               {errorMessage || "We could not reach the elevation service. Your plot brief is still safe."}
             </p>
@@ -371,7 +392,7 @@ export function FrontElevationGallery({
               <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-[#ead9b4] bg-[#fff8e9] px-4 py-3 text-xs leading-relaxed text-[#785f31]" role="status">
                 <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#bb8633]" />
                 <span>
-                  {elevations.length} of 4 directions are ready. The available studies are shown below; regenerate when you want the set completed.
+                   {elevations.length} of 5 options are ready. The available options are shown below; regenerate when you want the full set.
                 </span>
               </div>
             )}
@@ -436,7 +457,7 @@ export function FrontElevationGallery({
             </div>
             <div className="flex items-start gap-3 border-t border-stone-200 bg-[#f8f4ec] px-4 py-3 text-xs leading-relaxed text-[#70675e] sm:px-6">
               <Eye className="mt-0.5 h-4 w-4 shrink-0 text-[#b66a43]" />
-              <span>{selectedElevation.designIntent} Review this direction with a licensed architect or engineer before making construction decisions.</span>
+               <span>{selectedElevation.designIntent} Use the builder brief below the image to discuss quantities, local rates, and execution with your contractor or mason.</span>
             </div>
           </div>
         </div>

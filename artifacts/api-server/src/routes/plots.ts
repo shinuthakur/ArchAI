@@ -324,32 +324,57 @@ router.post("/:uploadId/front-elevations", async (req, res) => {
       style: "contemporary-indian",
       title: "Contemporary Indian",
       intent: "A balanced contemporary Indian home with clean plaster planes, a shaded balcony or sit-out, warm local stone, deep window reveals, and a practical family entry.",
+      executionSummary: "A balanced family facade that looks finished without relying on expensive shapes or imported materials.",
+      facadeSystem: "RCC frame with 230 mm masonry infill, smooth exterior plaster, one accent wall, and a simple parapet.",
+      openings: "Use repeated 4 ft window modules where possible; keep the main door protected by a 3–4 ft chajja.",
+      materials: "Exterior weatherproof paint, local stone or textured tile on one feature band, powder-coated MS railing, standard uPVC or aluminium windows.",
+      costTier: "Standard family budget",
     },
     {
       style: "climate-responsive",
       title: "Climate Responsive",
       intent: `A climate-responsive facade for ${record.climate}: strong horizontal sunshades, cross-ventilated openings, protected windows, a shaded entrance, and region-appropriate materials.`,
+      executionSummary: "A cooler, lower-maintenance front that prioritises shade, ventilation, and protection from heavy rain or heat.",
+      facadeSystem: "RCC frame with recessed openings, continuous chajjas, a ventilated stair/service screen, and a roof rainwater edge.",
+      openings: "Keep windows on opposite or adjacent walls for cross-ventilation; shade west and south openings more deeply.",
+      materials: "Light-colour weatherproof paint, local stone at the plinth, anti-skid exterior tile at steps, and corrosion-resistant metalwork.",
+      costTier: "Standard family budget",
     },
     {
       style: "regional-vernacular",
       title: "Regional Vernacular",
       intent: `A refined regional Indian interpretation for ${record.geoRegion}${record.geoState ? `, ${record.geoState}` : ""}, using locally believable proportions, roof language, screens, and materials without becoming decorative or impractical.`,
+      executionSummary: "A locally familiar front elevation using climate-suitable roof, screen, and material choices that local masons can reproduce.",
+      facadeSystem: "Simple RCC frame with a regional roof or parapet treatment, shaded verandah, and a masonry privacy screen.",
+      openings: "Use shaded windows with practical sill heights; keep service openings screened rather than exposed to the road.",
+      materials: "Locally available brick, stone, tile, lime-look or earthy exterior paint, and simple MS or timber-look screens.",
+      costTier: "Economy to standard family budget",
     },
     {
       style: "modern-premium",
       title: "Modern Premium",
       intent: "A premium but buildable compact-home facade with disciplined massing, one strong material accent, a carefully framed balcony, concealed services, and a clear car/pedestrian entry.",
+      executionSummary: "A sharper modern look with one premium accent, while keeping the structure and service layout straightforward.",
+      facadeSystem: "Regular RCC frame, one framed balcony or projecting porch, concealed rainwater discharge, and a controlled material palette.",
+      openings: "Use a consistent vertical alignment for windows; protect large openings with slab projections or vertical fins.",
+      materials: "Exterior paint, limited stone/large-format tile, aluminium or uPVC glazing, MS railing, and durable exterior lighting points.",
+      costTier: "Standard to premium family budget",
     },
     {
       style: "cost-conscious",
       title: "Cost Conscious",
       intent: "A cost-conscious elevation using a simple structural grid, repeated window modules, economical plaster and paint, limited cladding, and details that local contractors can execute reliably.",
+      executionSummary: "The lowest-complexity option: repeated sizes, less cladding, fewer projections, and easy-to-source finishes.",
+      facadeSystem: "Straight RCC frame with a simple parapet, one shallow chajja line, and no unsupported cantilevers or complex curves.",
+      openings: "Repeat standard door and window sizes to reduce fabrication waste; keep openings aligned floor to floor.",
+      materials: "Exterior weatherproof paint, local tile only at the entrance, standard MS railing, and standard uPVC or aluminium windows.",
+      costTier: "Economy family budget",
     },
   ];
 
   try {
     const { editImages, generateImageBuffer } = await import("@workspace/integrations-openai-ai-server");
-    const commonBrief = `This is a concept front elevation for a real Indian residence.
+    const commonBrief = `This is a plot-specific, self-build front elevation for a real Indian family residence.
 Plot: ${record.plotWidth} ft frontage × ${record.plotLength} ft depth.
 Plot shape from scan: ${String(plotScan.plotShape ?? "not verified")}.
 Road-facing side: ${String(plotScan.roadFacing ?? "not verified")}.
@@ -369,7 +394,8 @@ Design constraints:
 - Do not add impossible cantilevers, unsupported floating rooms, excessive glazing, or details that conflict with a compact plot.
 - Show a straight-on front architectural visualization in a wide 3:2 composition, at eye level, with the complete building visible.
 - Do not show a floor plan, aerial view, side view, interior, people, cars covering the facade, written dimensions, signage, watermark, logo, or illegible text.
-- This is a concept image, not a stamped construction drawing.`;
+- Make the selected direction understandable to a local contractor: clear columns, beams, slab edges, doors, windows, parapet, gate, steps, and service locations.
+- This image is the visual front-elevation choice. The returned builder brief carries the measurements and practical instructions separately.`;
 
     const jobs = directions.slice(0, count).map(async (direction, index) => {
       const prompt = `${commonBrief}
@@ -388,7 +414,16 @@ Generate a polished architectural front-elevation concept image. Make the result
         title: direction.title,
         style: direction.style,
         designIntent: direction.intent,
-        buildabilityNotes: `Sized for a ${record.plotWidth} ft frontage and ${record.plotLength} ft plot depth. Confirm setbacks, structural spans, parking geometry, drainage, and local approval requirements before construction.`,
+        executionSummary: direction.executionSummary,
+        facadeSystem: direction.facadeSystem,
+        openings: direction.openings,
+        materials: direction.materials,
+        costTier: direction.costTier,
+        buildabilityNotes: [
+          `Frontage basis: ${record.plotWidth} ft; plot depth: ${record.plotLength} ft.`,
+          `Keep the road-side gate, pedestrian entry, parking, and every projection inside the actual site boundary and approved setback.`,
+          "Before ordering materials, measure the built wall, verify the finished floor level and plinth height, and mark drainage/electrical service points on site.",
+        ].join(" "),
         imageDataUrl: `data:image/png;base64,${imageBuffer.toString("base64")}`,
       };
     });

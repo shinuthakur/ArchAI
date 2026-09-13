@@ -642,9 +642,12 @@ export default function Preview() {
     traditional_haveli:   `${import.meta.env.BASE_URL}images/home-traditional.png`,
     compact_urban:        `${import.meta.env.BASE_URL}images/home-urban.png`,
     luxury_villa:         `${import.meta.env.BASE_URL}images/house-luxury-villa.jpg`,
-    kerala_traditional:   `${import.meta.env.BASE_URL}images/home-kerala.jpg`,
-    south_dravidian:      `${import.meta.env.BASE_URL}images/home-south-indian.jpg`,
-    northeast_tribal:     `${import.meta.env.BASE_URL}images/home-northeast.jpg`,
+    // Keep these mapped to assets that are actually shipped with the app.
+    // The old Kerala/South/North-East paths referenced files that were never
+    // added to public/images, which left the render canvas blank.
+    kerala_traditional:   `${import.meta.env.BASE_URL}images/home-traditional.png`,
+    south_dravidian:      `${import.meta.env.BASE_URL}images/home-chettinad-mansion.png`,
+    northeast_tribal:     `${import.meta.env.BASE_URL}images/home-himachali-wood.png`,
     // New 6 Indian regional styles
     rajasthani_haveli:    `${import.meta.env.BASE_URL}images/home-rajasthani-haveli.png`,
     marathi_wada:         `${import.meta.env.BASE_URL}images/home-marathi-wada.png`,
@@ -1092,6 +1095,12 @@ export default function Preview() {
                   src={STYLE_IMAGES[template.style] ?? STYLE_IMAGES["modern"]}
                   alt={`${template.name} AI render`}
                   className="w-full h-full object-cover"
+                  onError={(event) => {
+                    const fallback = STYLE_IMAGES["modern"];
+                    if (event.currentTarget.src !== fallback) {
+                      event.currentTarget.src = fallback;
+                    }
+                  }}
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-black/10" />
 

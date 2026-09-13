@@ -125,6 +125,18 @@ export const uploadPlot = async (
 ): Promise<UploadResponse> => {
   const formData = new FormData();
   formData.append(`image`, uploadPlotBody.image);
+  if (uploadPlotBody.projectName !== undefined) {
+    formData.append(`projectName`, uploadPlotBody.projectName);
+  }
+  if (uploadPlotBody.location !== undefined) {
+    formData.append(`location`, uploadPlotBody.location);
+  }
+  if (uploadPlotBody.district !== undefined) {
+    formData.append(`district`, uploadPlotBody.district);
+  }
+  if (uploadPlotBody.localAuthority !== undefined) {
+    formData.append(`localAuthority`, uploadPlotBody.localAuthority);
+  }
   if (uploadPlotBody.plotWidth !== undefined) {
     formData.append(`plotWidth`, uploadPlotBody.plotWidth.toString());
   }

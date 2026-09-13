@@ -35,8 +35,18 @@ type FrontElevationGalleryProps = {
   plotLength: number;
   plotStyle: string;
   geoData?: {
+    projectName?: string;
+    location?: string;
+    district?: string;
+    localAuthority?: string;
     region?: string;
+    state?: string;
     climate?: string;
+    applicableRegulations?: string[];
+    planningConstraints?: string[];
+    designRecommendations?: string[];
+    regionalTerms?: string[];
+    authorityConfidence?: "specific" | "state-level" | "local-input-needed";
   };
   plotScan?: Record<string, unknown> | null;
 };
@@ -246,9 +256,9 @@ export function FrontElevationGallery({
   const [selectedElevation, setSelectedElevation] = useState<FrontElevation | null>(null);
 
   const locationLabel = useMemo(() => {
-    const values = [geoData?.region, geoData?.climate].filter(Boolean);
+    const values = [geoData?.location, geoData?.district, geoData?.region, geoData?.climate].filter(Boolean);
     return values.join(" · ");
-  }, [geoData?.climate, geoData?.region]);
+  }, [geoData?.climate, geoData?.district, geoData?.location, geoData?.region]);
 
   const generateElevations = useCallback(async () => {
     setErrorMessage("");
@@ -347,6 +357,46 @@ export function FrontElevationGallery({
       </header>
 
       <div className="relative px-5 py-6 sm:px-8 sm:py-8">
+        <div className="mb-6 rounded-2xl border border-[#d9e4ee] bg-[#f3f8fc] px-4 py-4 sm:px-5">
+          <div className="flex items-start gap-3">
+            <ClipboardCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#4e789b]" />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-bold uppercase tracking-[0.1em] text-[#496b88]">Jurisdiction-aware design brief</p>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[#526575]">
+                <span className="rounded-full bg-white px-2.5 py-1">{geoData?.projectName || "Project"}</span>
+                <span className="text-[#91a6b7]">↓</span>
+                <span className="rounded-full bg-white px-2.5 py-1">{geoData?.location || "Location not specified"}</span>
+                <span className="text-[#91a6b7]">↓</span>
+                <span className="rounded-full bg-white px-2.5 py-1">{geoData?.state || "State"}</span>
+                <span className="text-[#91a6b7]">↓</span>
+                <span className="rounded-full bg-white px-2.5 py-1">{geoData?.district || "District not specified"}</span>
+                <span className="text-[#91a6b7]">↓</span>
+                <span className="rounded-full bg-white px-2.5 py-1">{geoData?.localAuthority || "Local authority not specified"}</span>
+              </div>
+              {geoData?.regionalTerms?.length ? (
+                <p className="mt-3 text-xs leading-relaxed text-[#627689]">
+                  Local vocabulary: <span className="font-semibold text-[#496b88]">{geoData.regionalTerms.join(" · ")}</span>
+                </p>
+              ) : null}
+            </div>
+          </div>
+          {geoData?.applicableRegulations?.length ? (
+            <details className="mt-3 border-t border-[#d9e4ee] pt-3">
+              <summary className="cursor-pointer text-xs font-semibold text-[#496b88]">Applicable regulations and planning constraints</summary>
+              <div className="mt-3 grid gap-3 text-xs leading-relaxed text-[#627689] md:grid-cols-2">
+                <div>
+                  <p className="mb-1 font-bold uppercase tracking-[0.1em] text-[#7190a8]">Regulations</p>
+                  <ul className="list-disc space-y-1 pl-4">{geoData.applicableRegulations.map((item) => <li key={item}>{item}</li>)}</ul>
+                </div>
+                <div>
+                  <p className="mb-1 font-bold uppercase tracking-[0.1em] text-[#7190a8]">Constraints</p>
+                  <ul className="list-disc space-y-1 pl-4">{(geoData.planningConstraints ?? []).map((item) => <li key={item}>{item}</li>)}</ul>
+                </div>
+              </div>
+            </details>
+          ) : null}
+        </div>
+
          <div className="mb-6 flex flex-col gap-4 rounded-2xl border border-[#eadfd1] bg-[#f7f1e8] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <div className="flex items-start gap-3">
             <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#fff9f0] text-[#bf6845]">

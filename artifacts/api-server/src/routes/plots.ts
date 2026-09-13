@@ -70,6 +70,10 @@ const uploadStore = new Map<
   {
     uploadId: string;
     filename: string;
+    projectName: string;
+    location: string;
+    district: string;
+    localAuthority: string;
     plotWidth: number;
     plotLength: number;
     plotStyle: string;
@@ -83,6 +87,129 @@ const uploadStore = new Map<
     createdAt: Date;
   }
 >();
+
+type RegulatoryProfile = {
+  applicableRegulations: string[];
+  planningConstraints: string[];
+  designRecommendations: string[];
+  regionalTerms: string[];
+  authorityConfidence: "specific" | "state-level" | "local-input-needed";
+};
+
+function getRegulatoryProfile(
+  state: string,
+  district: string,
+  localAuthority: string,
+  climate: string,
+): RegulatoryProfile {
+  const normalizedState = state.toLowerCase();
+  const authority = localAuthority.trim() || "Local authority not specified";
+  const commonRegulations = [
+    "NBC 2016 as adopted by the state and local authority",
+    "Applicable BIS structural, electrical, plumbing, accessibility, and rainwater-management standards",
+    `${authority} development plan, sanctioned layout, and current residential building permission process`,
+  ];
+  const commonConstraints = [
+    "Verify the road-edge building line/setbacks, plot access, road width, and approved plot boundary from the local authority record; do not infer these from an image.",
+    "Check permitted land use, ground coverage, FAR/FSI, height, parking, staircase, ventilation, septic/sewer, rainwater recharge, and utility reservations before construction.",
+    "Check overlays that can change the permission path: master-plan zoning, lake/wetland/flood area, coastal/CRZ, heritage, airport, high-tension line, or layout regularisation status.",
+  ];
+
+  let stateRegulations = commonRegulations;
+  let stateRecommendations = [
+    "Use a shaded entrance, protected windows, a simple RCC/masonry grid, and locally available finishes that a small-town contractor can execute.",
+  ];
+  let regionalTerms = ["sit-out", "verandah", "chajja", "jaali", "courtyard"];
+  const authorityConfidence: RegulatoryProfile["authorityConfidence"] = district && localAuthority
+    ? "specific"
+    : state ? "state-level" : "local-input-needed";
+
+  if (normalizedState.includes("kerala")) {
+    stateRegulations = [
+      ...commonRegulations,
+      "Kerala Municipality Building Rules (KMBR), current amended version, for a Municipality/Corporation jurisdiction",
+      "Kerala Panchayat Building Rules (KPBR), current amended version, for a Grama Panchayat jurisdiction",
+      "Kerala Municipality/Panchayat Act, local master plan, and road-width/setback schedules where applicable",
+    ];
+    stateRecommendations = [
+      "Use a deep sloped roof or carefully drained terrace, generous eaves, a raised plinth, cross-ventilation, and monsoon-safe rainwater discharge.",
+      "Use a Poomukham entrance, Charupadi sit-out, Nalukettu/Nadumuttam courtyard language, laterite or local stone, terracotta, and Mangalore-tile vocabulary only where the plot and budget support it.",
+    ];
+    regionalTerms = ["Poomukham", "Charupadi", "Nalukettu", "Nadumuttam", "Adukala", "laterite", "Mangalore tile", "monsoon drain"];
+  } else if (normalizedState.includes("tamil")) {
+    stateRegulations = [
+      ...commonRegulations,
+      "Tamil Nadu Combined Development and Building Rules (TNCDBR), current amended version",
+      "CMDA rules for the Chennai Metropolitan Area or DTCP/local-body rules outside CMDA limits",
+      "Relevant Corporation, Municipality, Town Panchayat, or Village Panchayat permission process",
+    ];
+    stateRecommendations = [
+      "Use a shaded Thinnai or sit-out, a durable Kolam threshold, controlled west-facing glazing, ventilated jaali, and a heat-reflective roof/terrace strategy.",
+      "Use Athangudi-style tile only as a focused accent, local brick/stone, terracotta, lime-look plaster, and a simple RCC frame for cost control.",
+    ];
+    regionalTerms = ["Thinnai", "Mutram", "Kolam threshold", "jaali", "Athangudi tile", "terracotta", "chajja"];
+  } else if (normalizedState.includes("karnataka")) {
+    stateRegulations = [
+      ...commonRegulations,
+      "Karnataka Town and Country Planning Act, 1961 and applicable current development-control regulations",
+      "BBMP/BDA/BMRDA or the relevant City Municipal Council/Town Municipal Council/local planning authority rules",
+      "Approved layout conditions, khata/property records, and local building licence process where applicable",
+    ];
+    stateRecommendations = [
+      "Use a practical Jagali or shaded sit-out, deep eaves for monsoon, cross-ventilated openings, and a clear rainwater route away from the plinth.",
+      "Use Mangalore-tile roof language, laterite/granite accents, exposed brick or earthy plaster, and simple MS/wood-look screens where locally available.",
+    ];
+    regionalTerms = ["Jagali", "sit-out", "Mangalore tile", "laterite", "granite", "jaali", "monsoon drain"];
+  } else if (normalizedState.includes("andhra")) {
+    stateRegulations = [
+      ...commonRegulations,
+      "Andhra Pradesh Building Rules, current amended version",
+      "APCRDA/DTCP Andhra Pradesh or the relevant Corporation, Municipality, Nagar Panchayat, or Gram Panchayat rules",
+    ];
+    stateRecommendations = [
+      "Prioritise shaded verandah, deep chajja, heat-reducing roof treatment, cross-ventilation, durable plinth protection, and a clear surface-water route.",
+      "Use an Arugu/verandah threshold, local stone or brick, screened service zones, and restrained terracotta accents.",
+    ];
+    regionalTerms = ["Arugu", "verandah", "chajja", "jaali", "terracotta", "local stone", "heat-shaded roof"];
+  } else if (normalizedState.includes("telangana")) {
+    stateRegulations = [
+      ...commonRegulations,
+      "Telangana Building Rules, current amended version",
+      "GHMC/HMDA/DTCP Telangana or the relevant municipal/local planning authority rules",
+      "Approved layout, road-widening, parking, and building permission conditions for the site",
+    ];
+    stateRecommendations = [
+      "Use deep chajjas, a shaded west facade, a ventilated stair/service screen, a reflective roof, and hard-wearing plinth protection for hot semi-arid conditions.",
+      "Use a compact Arugu/verandah, local granite or stone accent, jaali, terracotta, and a regular RCC frame without decorative structural projections.",
+    ];
+    regionalTerms = ["Arugu", "verandah", "chajja", "jaali", "granite", "terracotta", "heat-shaded roof"];
+  } else if (normalizedState.includes("puducherry") || normalizedState.includes("pondicherry")) {
+    stateRegulations = [
+      ...commonRegulations,
+      "Puducherry Building Bye-laws and applicable local planning authority rules",
+      "Coastal/flood/heritage checks where the site falls within a controlled overlay",
+    ];
+    stateRecommendations = [
+      "Use shaded verandah, corrosion-resistant metalwork, monsoon drainage, cross-ventilation, and a restrained coastal palette.",
+    ];
+    regionalTerms = ["verandah", "thinnai", "kolam threshold", "jaali", "terracotta", "coastal drainage"];
+  }
+
+  if (district) {
+    commonConstraints.unshift(`District: ${district}; confirm the district-specific master plan, road widening line, and competent approving authority.`);
+  }
+  if (climate.toLowerCase().includes("humid") || climate.toLowerCase().includes("monsoon")) {
+    stateRecommendations.push("Protect exposed steel and balcony edges, slope all wet-area surfaces to drains, and keep rainwater outlets visible and maintainable.");
+  }
+
+  return {
+    applicableRegulations: stateRegulations,
+    planningConstraints: commonConstraints,
+    designRecommendations: stateRecommendations,
+    regionalTerms,
+    authorityConfidence,
+  };
+}
 
 // ─── IMAGE VISION SCAN (Gemini Vision) ────────────────────────────────────────
 router.post("/scan-image", async (req, res) => {
@@ -254,6 +381,10 @@ Return ONLY valid JSON matching this structure. Use null for unknown numbers, em
 });
 
 router.post("/upload", upload.single("image"), (req, res) => {
+  const projectName = String(req.body.projectName || "My Home Project").trim();
+  const location = String(req.body.location || "").trim();
+  const district = String(req.body.district || "").trim();
+  const localAuthority = String(req.body.localAuthority || "").trim();
   const plotWidth = parseFloat(req.body.plotWidth) || 20;
   const plotLength = parseFloat(req.body.plotLength) || 40;
   const plotStyle = req.body.plotStyle || "modern";
@@ -270,6 +401,10 @@ router.post("/upload", upload.single("image"), (req, res) => {
   uploadStore.set(uploadId, {
     uploadId,
     filename: req.file?.filename || "no-image",
+    projectName,
+    location,
+    district,
+    localAuthority,
     plotWidth,
     plotLength,
     plotStyle,
@@ -313,6 +448,12 @@ router.post("/:uploadId/front-elevations", async (req, res) => {
     : {};
 
   const template = generateDynamicTemplate(record.plotWidth, record.plotLength, record.plotStyle);
+  const regulatoryProfile = getRegulatoryProfile(
+    record.geoState,
+    record.district,
+    record.localAuthority,
+    record.climate,
+  );
   const roomProgram = template.rooms.slice(0, 10).map((room) => room.name).join(", ");
   const sourceImagePath = record.filename !== "no-image"
     ? path.join(uploadDir, record.filename)
@@ -375,6 +516,8 @@ router.post("/:uploadId/front-elevations", async (req, res) => {
   try {
     const { editImages, generateImageBuffer } = await import("@workspace/integrations-openai-ai-server");
     const commonBrief = `This is a plot-specific, self-build front elevation for a real Indian family residence.
+Project: ${record.projectName}.
+Location hierarchy: ${record.location || "not specified"} → ${record.geoState || "state not specified"} → ${record.district || "district not specified"} → ${record.localAuthority || "local authority not specified"}.
 Plot: ${record.plotWidth} ft frontage × ${record.plotLength} ft depth.
 Plot shape from scan: ${String(plotScan.plotShape ?? "not verified")}.
 Road-facing side: ${String(plotScan.roadFacing ?? "not verified")}.
@@ -384,6 +527,10 @@ Soil context: ${record.soilType}.
 Likely room program: ${roomProgram}.
 Visible site context: ${String(plotScan.existingStructures ?? "not verified")}.
 Topography: ${String(plotScan.topography ?? "not verified")}.
+Applicable regulations: ${regulatoryProfile.applicableRegulations.join(" | ")}.
+Planning constraints: ${regulatoryProfile.planningConstraints.join(" | ")}.
+South Indian vocabulary to use only where contextually appropriate: ${regulatoryProfile.regionalTerms.join(", ")}.
+Regional design recommendations: ${regulatoryProfile.designRecommendations.join(" | ")}.
 
 Design constraints:
 - Treat the supplied plot image as site context, not as a floor plan unless it clearly is one.
@@ -395,6 +542,7 @@ Design constraints:
 - Show a straight-on front architectural visualization in a wide 3:2 composition, at eye level, with the complete building visible.
 - Do not show a floor plan, aerial view, side view, interior, people, cars covering the facade, written dimensions, signage, watermark, logo, or illegible text.
 - Make the selected direction understandable to a local contractor: clear columns, beams, slab edges, doors, windows, parapet, gate, steps, and service locations.
+- Do not invent exact setback, FAR/FSI, coverage, height, or approval numbers; use the jurisdiction context as a design constraint and keep uncertain values out of the image.
 - This image is the visual front-elevation choice. The returned builder brief carries the measurements and practical instructions separately.`;
 
     const jobs = directions.slice(0, count).map(async (direction, index) => {
@@ -422,6 +570,7 @@ Generate a polished architectural front-elevation concept image. Make the result
         buildabilityNotes: [
           `Frontage basis: ${record.plotWidth} ft; plot depth: ${record.plotLength} ft.`,
           `Keep the road-side gate, pedestrian entry, parking, and every projection inside the actual site boundary and approved setback.`,
+          `Jurisdiction: ${record.localAuthority || "local authority to be confirmed"}; use the applicable regulations and planning constraints in the project brief.`,
           "Before ordering materials, measure the built wall, verify the finished floor level and plinth height, and mark drainage/electrical service points on site.",
         ].join(" "),
         imageDataUrl: `data:image/png;base64,${imageBuffer.toString("base64")}`,
@@ -480,6 +629,12 @@ router.get("/:uploadId/design", (req, res) => {
   }
 
   const template = generateDynamicTemplate(record.plotWidth, record.plotLength, record.plotStyle);
+  const regulatoryProfile = getRegulatoryProfile(
+    record.geoState,
+    record.district,
+    record.localAuthority,
+    record.climate,
+  );
   const electricalElements = getElectricalRecommendations(template, record.tier);
   const plumbingElements = getPlumbingRecommendations(template, record.tier);
   const costEstimate = getCostEstimate(template, record.tier);
@@ -521,11 +676,20 @@ router.get("/:uploadId/design", (req, res) => {
   const soilData = soil ? { type: record.soilType, ...soil } : null;
 
   const geoData = {
+    projectName: record.projectName,
+    location: record.location,
+    district: record.district,
+    localAuthority: record.localAuthority,
     region: record.geoRegion,
     state: record.geoState,
     climate: record.climate,
     latitude: record.latitude,
     longitude: record.longitude,
+    applicableRegulations: regulatoryProfile.applicableRegulations,
+    planningConstraints: regulatoryProfile.planningConstraints,
+    designRecommendations: regulatoryProfile.designRecommendations,
+    regionalTerms: regulatoryProfile.regionalTerms,
+    authorityConfidence: regulatoryProfile.authorityConfidence,
   };
 
   res.json({
@@ -559,6 +723,12 @@ router.post("/:uploadId/analyze", async (req, res) => {
   const styleLabel = record.plotStyle.replace(/_/g, " ");
   const roomNames = template.rooms.slice(0, 8).map((r) => r.name).join(", ");
   const soil = SOIL_DATA[record.soilType];
+  const regulatoryProfile = getRegulatoryProfile(
+    record.geoState,
+    record.district,
+    record.localAuthority,
+    record.climate,
+  );
 
   const soilContext = soil
     ? `GEOTECHNICAL DATA:
@@ -570,12 +740,21 @@ router.post("/:uploadId/analyze", async (req, res) => {
   const prompt = `You are ArchAI — India's most advanced AI Architect, equivalent to a PhD-qualified practitioner with expertise in architecture, structural engineering, MEP, Vastu, cost estimation, and building codes. Analyze this plot and produce a comprehensive architectural report as VALID JSON ONLY (no markdown, no text outside JSON).
 
 PLOT DETAILS:
+- Project: ${record.projectName}
+- Location hierarchy: ${record.location || "not provided"} → ${record.geoState || "not provided"} → ${record.district || "not provided"} → ${record.localAuthority || "not provided"}
 - Dimensions: ${record.plotWidth} × ${record.plotLength} ft (${area} sq ft / ${areaM2} m²)
 - Style: ${styleLabel} | Rooms: ${template.rooms.length} (${roomNames}${template.rooms.length > 8 ? "…" : ""})
 - Plot category: ${template.plotSize}
 - Region: ${record.geoRegion}${record.geoState ? ` (${record.geoState})` : ""} | Climate: ${record.climate}
 - GPS: ${record.latitude != null ? `${record.latitude.toFixed(4)}°N, ${record.longitude?.toFixed(4)}°E` : "not provided"}
 ${soilContext}
+
+JURISDICTION CONTEXT:
+- Applicable regulations: ${regulatoryProfile.applicableRegulations.join(" | ")}
+- Planning constraints: ${regulatoryProfile.planningConstraints.join(" | ")}
+- Regional design recommendations: ${regulatoryProfile.designRecommendations.join(" | ")}
+- South Indian terms to use only when appropriate: ${regulatoryProfile.regionalTerms.join(", ")}
+- Do not invent exact local setbacks, FAR/FSI, coverage, height, parking, or approval values. If the authority-specific value is not supplied, say "confirm from the current local authority schedule" and give the user the input needed to verify it.
 
 Return ONLY this exact JSON structure (all fields required, be specific and technical):
 {

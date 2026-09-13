@@ -44,6 +44,18 @@ paths:
                 image:
                   type: string
                   format: binary
+                projectName:
+                  type: string
+                  description: Human-readable family project name
+                location:
+                  type: string
+                  description: City, town, or village where the plot is located
+                district:
+                  type: string
+                  description: Administrative district containing the plot
+                localAuthority:
+                  type: string
+                  description: Municipality, corporation, development authority, town panchayat, or gram panchayat
                 plotWidth:
                   type: number
                   description: Width of plot in feet

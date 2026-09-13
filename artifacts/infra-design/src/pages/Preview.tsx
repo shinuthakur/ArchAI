@@ -76,11 +76,20 @@ type SoilData = {
 };
 
 type GeoData = {
+  projectName?: string;
+  location?: string;
+  district?: string;
+  localAuthority?: string;
   region: string;
   state: string;
   climate: string;
   latitude?: number;
   longitude?: number;
+  applicableRegulations?: string[];
+  planningConstraints?: string[];
+  designRecommendations?: string[];
+  regionalTerms?: string[];
+  authorityConfidence?: "specific" | "state-level" | "local-input-needed";
 };
 
 function ScoreMeter({ value, label, icon, color }: { value: number; label: string; icon: React.ReactNode; color: string }) {
@@ -927,6 +936,47 @@ export default function Preview() {
                           <span className="font-mono text-xs text-muted-foreground">{geoData.latitude.toFixed(3)}°N, {geoData.longitude?.toFixed(3)}°E</span>
                         </div>
                       )}
+                    </div>
+                  </div>
+                )}
+
+                {geoData && (geoData.localAuthority || geoData.applicableRegulations?.length) && (
+                  <div>
+                    <h3 className="font-semibold flex items-center gap-2 text-foreground mb-3">
+                      <Building2 className="w-4 h-4 text-blue-500" /> Planning Jurisdiction
+                    </h3>
+                    <div className="bg-blue-50/60 border border-blue-100 rounded-2xl p-4 space-y-3">
+                      <div className="space-y-1.5 text-xs text-blue-950/80">
+                        {geoData.projectName && <div className="flex justify-between gap-3"><span className="text-blue-700/70">Project</span><span className="font-semibold text-right">{geoData.projectName}</span></div>}
+                        {geoData.location && <div className="flex justify-between gap-3"><span className="text-blue-700/70">Location</span><span className="font-semibold text-right">{geoData.location}</span></div>}
+                        <div className="flex justify-between gap-3"><span className="text-blue-700/70">State</span><span className="font-semibold text-right">{geoData.state}</span></div>
+                        {geoData.district && <div className="flex justify-between gap-3"><span className="text-blue-700/70">District</span><span className="font-semibold text-right">{geoData.district}</span></div>}
+                        {geoData.localAuthority && <div className="flex justify-between gap-3"><span className="text-blue-700/70">Local authority</span><span className="font-semibold text-right">{geoData.localAuthority}</span></div>}
+                      </div>
+                      {geoData.applicableRegulations?.length ? (
+                        <details className="border-t border-blue-100 pt-3">
+                          <summary className="cursor-pointer text-xs font-semibold text-blue-800">Applicable regulations</summary>
+                          <ul className="mt-2 list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-blue-900/75">
+                            {geoData.applicableRegulations.map((item) => <li key={item}>{item}</li>)}
+                          </ul>
+                        </details>
+                      ) : null}
+                      {geoData.planningConstraints?.length ? (
+                        <details className="border-t border-blue-100 pt-3">
+                          <summary className="cursor-pointer text-xs font-semibold text-blue-800">Planning constraints to check</summary>
+                          <ul className="mt-2 list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-blue-900/75">
+                            {geoData.planningConstraints.map((item) => <li key={item}>{item}</li>)}
+                          </ul>
+                        </details>
+                      ) : null}
+                      {geoData.designRecommendations?.length ? (
+                        <details className="border-t border-blue-100 pt-3">
+                          <summary className="cursor-pointer text-xs font-semibold text-blue-800">AI regional recommendations</summary>
+                          <ul className="mt-2 list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-blue-900/75">
+                            {geoData.designRecommendations.map((item) => <li key={item}>{item}</li>)}
+                          </ul>
+                        </details>
+                      ) : null}
                     </div>
                   </div>
                 )}

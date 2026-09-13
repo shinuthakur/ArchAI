@@ -8,6 +8,10 @@ import {
 
 // Extended body type that includes geotechnical and geo fields
 export type ExtendedUploadBody = UploadPlotBody & {
+  projectName?: string;
+  location?: string;
+  district?: string;
+  localAuthority?: string;
   soilType?: string;
   geoRegion?: string;
   geoState?: string;
@@ -24,6 +28,10 @@ export function useUploadPlotMutation() {
       // Build FormData manually so extra geotechnical fields are included
       const formData = new FormData();
       formData.append("image", data.image);
+      if (data.projectName) formData.append("projectName", data.projectName);
+      if (data.location) formData.append("location", data.location);
+      if (data.district) formData.append("district", data.district);
+      if (data.localAuthority) formData.append("localAuthority", data.localAuthority);
       if (data.plotWidth !== undefined) formData.append("plotWidth", String(data.plotWidth));
       if (data.plotLength !== undefined) formData.append("plotLength", String(data.plotLength));
       if (data.plotStyle !== undefined) formData.append("plotStyle", data.plotStyle);

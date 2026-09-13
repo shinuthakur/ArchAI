@@ -87,6 +87,19 @@ const SOIL_TYPES = [
 const REGIONS_BY_STATE = Object.fromEntries(INDIA_STATE_DATA.map(s => [s.value, s.region]));
 const CLIMATE_BY_STATE  = Object.fromEntries(INDIA_STATE_DATA.map(s => [s.value, s.climate]));
 
+const AUTHORITY_HINTS: Record<string, string[]> = {
+  karnataka: ["BBMP", "BDA", "BMRDA", "City Municipal Council / Town Municipal Council", "Grama Panchayat / Local Planning Authority"],
+  tamilnadu: ["CMDA", "DTCP Tamil Nadu", "Municipal Corporation / Municipality", "Town Panchayat", "Village Panchayat"],
+  kerala: ["Municipal Corporation / Municipality (KMBR)", "Grama Panchayat (KPBR)", "Development Authority", "Other local authority"],
+  andhra: ["APCRDA", "DTCP Andhra Pradesh", "Municipal Corporation / Municipality", "Nagar Panchayat", "Gram Panchayat"],
+  telangana: ["GHMC", "HMDA", "DTCP Telangana", "Municipal Corporation / Municipality", "Gram Panchayat"],
+  goa: ["North Goa Planning and Development Authority", "South Goa Planning and Development Authority", "Municipality / Corporation", "Village Panchayat"],
+};
+
+function authorityHintsForState(state: string): string[] {
+  return AUTHORITY_HINTS[state] ?? ["Municipal Corporation / Municipality", "Development Authority / Planning Authority", "Town Panchayat", "Gram Panchayat", "Other local authority"];
+}
+
 function guessStateFromCoords(lat: number, lng: number): string {
   if (lat > 28 && lng > 76 && lng < 80) return "delhi";
   if (lat > 28 && lng > 73 && lng < 77) return "haryana";
@@ -131,6 +144,10 @@ export default function Upload() {
   const [length,   setLength]   = useState<string>("40");
   const [style,    setStyle]    = useState<UploadPlotBodyPlotStyle>(queryStyle || "modern");
   const [tier,     setTier]     = useState<UploadPlotBodyTier>("basic");
+  const [projectName, setProjectName] = useState<string>("My Home Project");
+  const [location, setLocationName] = useState<string>("");
+  const [district, setDistrict] = useState<string>("");
+  const [localAuthority, setLocalAuthority] = useState<string>("");
   const [soilType, setSoilType] = useState<string>("loamy");
   const [geoState, setGeoState] = useState<string>("up");
   const [latitude,  setLatitude]  = useState<number | undefined>(undefined);
@@ -141,6 +158,7 @@ export default function Upload() {
   const selectedSoil   = SOIL_TYPES.find(s => s.value === soilType) ?? SOIL_TYPES[0];
   const selectedRegion = REGIONS_BY_STATE[geoState] ?? "North India";
   const selectedClimate = CLIMATE_BY_STATE[geoState] ?? "Composite";
+  const authorityHints = authorityHintsForState(geoState);
 
   const uploadMutation = useUploadPlotMutation();
 
@@ -259,6 +277,10 @@ export default function Upload() {
     uploadMutation.mutate(
       {
         image: plotImage,
+         projectName,
+         location,
+         district,
+         localAuthority,
         plotWidth: parseFloat(width),
         plotLength: parseFloat(length),
         plotStyle: style,
@@ -441,6 +463,63 @@ export default function Upload() {
                   Area: <span className="font-mono font-bold text-primary">{(parseFloat(width)||0) * (parseFloat(length)||0)} sq ft</span>
                   {" "}({(((parseFloat(width)||0) * (parseFloat(length)||0)) * 0.0929).toFixed(0)} m²)
                 </p>
+              </div>
+
+              {/* Jurisdiction hierarchy */}
+              <div className="space-y-3 rounded-2xl border border-blue-100 bg-blue-50/50 p-4">
+                <div>
+                  <p className="text-sm font-semibold text-foreground flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 text-primary" /> Project & Approval Context
+                  </p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                    This hierarchy helps ArchAI choose the right South Indian terms and the correct state/local approval path.
+                  </p>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-muted-foreground">Project name</label>
+                  <input
+                    value={projectName}
+                    onChange={(e) => setProjectName(e.target.value)}
+                    placeholder="e.g. Our family home"
+                    className="w-full px-3 py-2.5 rounded-xl bg-background border border-border focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none"
+                  />
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-muted-foreground">Location / town / village</label>
+                    <input
+                      value={location}
+                      onChange={(e) => setLocationName(e.target.value)}
+                      placeholder="e.g. Mysuru"
+                      className="w-full px-3 py-2.5 rounded-xl bg-background border border-border focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-muted-foreground">District</label>
+                    <input
+                      value={district}
+                      onChange={(e) => setDistrict(e.target.value)}
+                      placeholder="e.g. Mysuru district"
+                      className="w-full px-3 py-2.5 rounded-xl bg-background border border-border focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-muted-foreground">Municipality / development authority</label>
+                  <input
+                    value={localAuthority}
+                    onChange={(e) => setLocalAuthority(e.target.value)}
+                    list="authority-hints"
+                    placeholder="e.g. BBMP, Municipality, BDA, Grama Panchayat"
+                    className="w-full px-3 py-2.5 rounded-xl bg-background border border-border focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none"
+                  />
+                  <datalist id="authority-hints">
+                    {authorityHints.map((hint) => <option key={hint} value={hint} />)}
+                  </datalist>
+                  <p className="text-[10px] leading-relaxed text-muted-foreground">
+                    Suggested for {INDIA_STATE_DATA.find(s => s.value === geoState)?.label ?? "your state"}: {authorityHints.slice(0, 3).join(" · ")}
+                  </p>
+                </div>
               </div>
 
               {/* Geographic Region */}

@@ -21,6 +21,24 @@ export const HealthCheckResponse = zod.object({
  */
 export const UploadPlotBody = zod.object({
   image: zod.instanceof(File),
+  projectName: zod
+    .string()
+    .optional()
+    .describe("Human-readable family project name"),
+  location: zod
+    .string()
+    .optional()
+    .describe("City, town, or village where the plot is located"),
+  district: zod
+    .string()
+    .optional()
+    .describe("Administrative district containing the plot"),
+  localAuthority: zod
+    .string()
+    .optional()
+    .describe(
+      "Municipality, corporation, development authority, town panchayat, or gram panchayat",
+    ),
   plotWidth: zod.number().optional().describe("Width of plot in feet"),
   plotLength: zod.number().optional().describe("Length of plot in feet"),
   plotStyle: zod

@@ -115,6 +115,14 @@ export const UploadPlotBodyTier = {
 
 export type UploadPlotBody = {
   image: Blob;
+  /** Human-readable family project name */
+  projectName?: string;
+  /** City, town, or village where the plot is located */
+  location?: string;
+  /** Administrative district containing the plot */
+  district?: string;
+  /** Municipality, corporation, development authority, town panchayat, or gram panchayat */
+  localAuthority?: string;
   /** Width of plot in feet */
   plotWidth?: number;
   /** Length of plot in feet */

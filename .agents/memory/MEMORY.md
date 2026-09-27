@@ -1,5 +1,5 @@
 - [ArchAI Expert Brain Upgrade](archai-expert-brain.md) — PhD-level system prompt covers IS codes, NBC 2016, structural/MEP/Vastu/BOQ/sustainability; 3 new API endpoints added
-- [ArchAI CAD Drawing Engine](archai-cad-engine.md) — generateCAD.ts improvements: chain dims fixed, wall thickness, room refs, rebar details; TS errors cleared; lib dist rebuilt
+- [ArchAI CAD report boundaries](archai-cad-engine.md) — concept drawings separate labelled floors and flag overlapping zones; never invent engineering data from drawing examples
 - [ArchAI Plot Vision](archai-plot-vision.md) — only trust AI dimensions when a visible scale, label, survey reference, or known object supports them
 - [ArchAI Front Elevations](archai-front-elevations.md) — facade concepts use the uploaded plot as context plus exact dimensions; outputs are explicitly non-permit concepts
 - [ArchAI AI provider verification](archai-ai-provider.md) — proxy environment variables do not prove the Replit AI service is configured; verify a live call before relying on it

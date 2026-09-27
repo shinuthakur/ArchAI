@@ -692,6 +692,7 @@ export default function Preview() {
   const [showPlumbingLayer, setShowPlumbingLayer] = useState(false);
   const [analysisData, setAnalysisData] = useState<AnalysisData | null>(null);
   const [cadExporting, setCadExporting] = useState(false);
+  const [cadError, setCadError] = useState("");
 
   // Editable rooms for the 2D floor plan editor
   const [editableRooms, setEditableRooms] = useState<EditorRoom[]>([]);
@@ -730,6 +731,7 @@ export default function Preview() {
 
   const handleExportCAD = useCallback(() => {
     if (!data) return;
+    setCadError("");
     setCadExporting(true);
     try {
       // Read plot scan from sessionStorage (set during upload)
@@ -741,6 +743,8 @@ export default function Preview() {
         analysisData: analysisData ?? null,
         plotScan: storedPlotScan,
       });
+    } catch (error) {
+      setCadError(error instanceof Error ? error.message : "Could not generate the drawing set. Please check the room layout and try again.");
     } finally {
       setTimeout(() => setCadExporting(false), 800);
     }
@@ -835,6 +839,7 @@ export default function Preview() {
               : <FileDown className="w-4 h-4" />}
             {cadExporting ? "Generating…" : "Export CAD"}
           </button>
+          {cadError && <p role="alert" className="max-w-64 text-xs text-red-700">{cadError}</p>}
         </div>
       </header>
 

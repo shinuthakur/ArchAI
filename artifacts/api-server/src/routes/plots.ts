@@ -102,6 +102,7 @@ function getRegulatoryProfile(
     "Verify the road-edge building line/setbacks, plot access, road width, and approved plot boundary from the local authority record; do not infer these from an image.",
     "Check permitted land use, ground coverage, FAR/FSI, height, parking, staircase, ventilation, septic/sewer, rainwater recharge, and utility reservations before construction.",
     "Check overlays that can change the permission path: master-plan zoning, lake/wetland/flood area, coastal/CRZ, heritage, airport, high-tension line, or layout regularisation status.",
+    "BIS SP 73:2023 Chapter 9 (PDF pages 245–252) is a model reference for building and plumbing services. It refers electrical design to NBC 2016 Part 8 Section 2 and water supply to Part 9 Section 1; it does not prove adoption or approval by this plot's local authority.",
   ];
 
   let stateRegulations = commonRegulations;
@@ -368,9 +369,9 @@ router.post("/upload", upload.single("image"), (req, res) => {
   }
   const tier = req.body.tier || "free";
   const soilType = req.body.soilType || "loamy";
-  const geoRegion = req.body.geoRegion || "North India";
+  const geoRegion = req.body.geoRegion || "Region not specified";
   const geoState = req.body.geoState || "";
-  const climate = req.body.climate || "Composite";
+  const climate = req.body.climate || "Not specified";
   const latitude = req.body.latitude ? parseFloat(req.body.latitude) : undefined;
   const longitude = req.body.longitude ? parseFloat(req.body.longitude) : undefined;
 
@@ -636,6 +637,7 @@ router.get("/:uploadId/design", (req, res) => {
     "Seismic zone: confirm from the official site-specific IS 1893 map; a broad region is not sufficient to assign a design zone.",
     "Structural system, member sizes, reinforcement, slab and roof build-up require storey count, spans, loads, soil report, climate and a checked structural design.",
     "Materials and waterproofing must be specified for the site's exposure and measured design, not assumed from plot size.",
+    "MEP routes in the model are illustrative room-to-service connections, not approved conduit or pipe runs; electrical loads, pipe sizes, tank capacity and sewer outfall require site-specific design.",
     ...(soil?.warnings.slice(0, 2) ?? []),
     ...(record.tier === "premium" ? [
       "Earthquake-resistant design: Ductile detailing per IS 13920:2016",
@@ -706,7 +708,7 @@ router.post("/:uploadId/analyze", async (req, res) => {
 - Soil: ${soil.label} | Foundation: ${soil.foundation} | Depth: ${soil.depth}
 - Bearing capacity: ${soil.bearing} | Cost impact: ${soil.costImpact}
 - Key warnings: ${soil.warnings.join("; ")}`
-    : `GEOTECHNICAL DATA: Standard soil conditions assumed`;
+    : `GEOTECHNICAL DATA: Soil properties have not been investigated; do not assume standard soil conditions.`;
 
   const prompt = `You are ArchAI — India's most advanced AI Architect, equivalent to a PhD-qualified practitioner with expertise in architecture, structural engineering, MEP, Vastu, cost estimation, and building codes. Analyze this plot and produce a comprehensive architectural report as VALID JSON ONLY (no markdown, no text outside JSON).
 
@@ -727,13 +729,15 @@ JURISDICTION CONTEXT:
 - South Indian terms to use only when appropriate: ${regulatoryProfile.regionalTerms.join(", ")}
 - Do not invent exact local setbacks, FAR/FSI, coverage, height, parking, or approval values. If the authority-specific value is not supplied, say "confirm from the current local authority schedule" and give the user the input needed to verify it.
 
-Return ONLY this exact JSON structure (all fields required, be specific and technical):
+The selected soil type is not a field test, and an architectural style does not establish orientation, site access, service capacity, occupancy or permitted floor area. SP 73:2023 Chapter 9 refers electrical installation to NBC 2016 Part 8 Section 2 and water supply to Part 9 Section 1. Table 47 suggests planning occupancies by bedrooms, but Table 48 varies water demand with the community and supply system; do not supply a single daily demand without those inputs. Do not infer equipment capacities, electrical ratings, pipe sizes, foundation dimensions, current market prices or building approval from this plot.
+
+Return ONLY this exact JSON structure (all fields required; mark unsupported conclusions "not determined"):
 {
   "spaceScore": <integer 55-98, realistic for this plot size>,
   "vastuScore": <integer 50-99, based on style and room placements>,
   "lightScore": <integer 55-99, based on orientation and climate>,
   "sustainabilityScore": <integer 40-95, based on climate-responsive design potential>,
-  "structuralScore": <integer 60-98, based on soil and plot geometry>,
+    "structuralScore": <integer 0-100, only if supported by verified soil and structural design; otherwise 0>,
   "plotSummary": "<3-4 sentences — technical summary covering plot proportions, soil implications, climate context, and design opportunity for ${record.plotWidth}×${record.plotLength} ft in ${record.geoRegion}>",
   "insights": [
     "<insight 1: space efficiency — specific room area ratios, circulation %, built-up vs open>",
@@ -755,21 +759,21 @@ Return ONLY this exact JSON structure (all fields required, be specific and tech
   },
   "mepReport": {
     "electrical": {
-      "connectedLoad": "<estimated total connected load in kW for this home size>",
-      "serviceEntrance": "<1-phase or 3-phase recommendation with amperage>",
-      "circuits": ["<circuit 1: name, load, MCB rating>", "<circuit 2>", "<circuit 3>", "<circuit 4>"],
-      "solarPotential": "<kWp potential based on roof area, estimated units/day>",
-      "earthingType": "<pipe/plate earthing recommendation per IS 3043>"
+      "connectedLoad": "Not determined without appliance and lighting schedule",
+      "serviceEntrance": "Confirm meter, phase and sanctioned supply with the utility",
+      "circuits": ["<name rooms needing lighting and power; no loads or circuit ratings>"],
+      "solarPotential": "Assess only after usable roof area and shading are verified",
+      "earthingType": "To be specified and tested by a qualified electrical designer"
     },
     "plumbing": {
-      "waterDemand": "<daily demand in litres based on IS 1172 for estimated occupancy>",
-      "storageTank": "<overhead tank capacity recommendation>",
-      "groundSump": "<underground sump size recommendation>",
-      "drainagePipe": "<soil pipe size and slope recommendation>",
-      "sanitationType": "<septic tank / STP recommendation based on plot size and region>"
+      "waterDemand": "Not determined until occupancy and local supply arrangement are known",
+      "storageTank": "Capacity and roof support require demand calculation and structural check",
+      "groundSump": "Location and volume require confirmed supply and site levels",
+      "drainagePipe": "Diameter and gradient require plumbing design and measured outfall levels",
+      "sanitationType": "Confirm sewer connection or approved on-site treatment with the authority"
     },
     "hvac": {
-      "coolingLoad": "<estimated AC requirement in Tons (TR) for this plot>",
+      "coolingLoad": "Not determined without room-by-room heat load and envelope details",
       "passiveStrategies": ["<strategy 1 for ${record.climate} climate>", "<strategy 2>", "<strategy 3>"],
       "ventilationNote": "<natural ventilation potential and mechanical backup if needed>"
     }
@@ -786,11 +790,11 @@ Return ONLY this exact JSON structure (all fields required, be specific and tech
   },
   "boqSummary": {
     "plotAreaSqFt": ${area},
-    "builtUpAreaSqFt": <estimate built-up area based on plot and style>,
-    "estimatedCostRange": "<e.g. ₹X lakh – ₹Y lakh for this plot in ${record.geoRegion}>",
+    "builtUpAreaSqFt": <sum of the concept room footprints, not a sanctioned built-up area>,
+    "estimatedCostRange": "Local unit-rate quotations and an approved measured plan needed",
     "majorItems": [
-      { "item": "Cement (OPC 53)", "quantity": "<qty in bags>", "rate": "₹400/bag", "amount": "<₹ amount>" },
-      { "item": "Steel TMT Fe415", "quantity": "<qty in MT>", "rate": "₹62,000/MT", "amount": "<₹ amount>" },
+      { "item": "Cement", "quantity": "Pending measured design", "rate": "Local quotation required", "amount": "Not determined" },
+      { "item": "Steel TMT", "quantity": "Pending structural design", "rate": "Local quotation required", "amount": "Not determined" },
       { "item": "Brick / AAC Block", "quantity": "<qty>", "rate": "<rate>", "amount": "<₹ amount>" },
       { "item": "Sand (M-Sand)", "quantity": "<qty in cft>", "rate": "₹38/cft", "amount": "<₹ amount>" },
       { "item": "Aggregate 20mm", "quantity": "<qty in cft>", "rate": "₹30/cft", "amount": "<₹ amount>" },
@@ -827,14 +831,14 @@ Return ONLY this exact JSON structure (all fields required, be specific and tech
   "proTips": [
     "<tip 1: specific architectural tip for ${record.plotWidth}×${record.plotLength} ft ${styleLabel} — with a specific measurement or ratio>",
     "<tip 2: Vastu + orientation tip for ${record.geoRegion} — mention compass direction and room>",
-    "<tip 3: CRITICAL foundation tip for ${soil?.label ?? "this soil"} — exact specification for contractor>",
+    "<tip 3: foundation requires a site-specific soil investigation and checked structural design>",
     "<tip 4: MEP planning tip — hide conduits/pipes, DB location, main valve location>",
     "<tip 5: material selection tip for ${record.climate} climate — with INR cost comparison>",
     "<tip 6: cost optimization — where to spend more and where to save, specific to this project>"
   ],
   "vastuNotes": "<comprehensive Vastu analysis — which directions align, which rooms to adjust, main entrance direction, kitchen placement, master bedroom placement — all for this specific ${record.plotWidth}×${record.plotLength} ft layout>",
   "materialRec": "<complete material specification: structural system, masonry type, flooring, roofing, doors/windows — with grade and INR cost per unit for ${record.climate} climate in ${record.geoRegion}>",
-  "foundationNote": "<one precise sentence for the contractor: exactly what foundation type, depth, concrete grade, and key precaution for ${soil?.label ?? "this soil"} in ${record.geoRegion}>",
+  "foundationNote": "<state that foundation type, depth, concrete grade and reinforcement cannot be selected without soil test, loads and structural design>",
   "sustainabilityTips": [
     "<sustainability tip 1: passive cooling/heating strategy for ${record.climate}>",
     "<tip 2: water conservation — rainwater harvesting sizing for this roof area>",
@@ -874,6 +878,51 @@ Return ONLY this exact JSON structure (all fields required, be specific and tech
       rainwaterHarvesting: "Confirm local requirements and drainage",
       reraNote: "Confirm applicability for the proposed project",
     };
+    // The model cannot establish utility capacity, a surveyed sewer connection,
+    // or a structural design. Use the same room-derived concept as the design
+    // endpoint rather than exposing invented ratings, pipe sizes or tank volumes.
+    const bedroomCount = template.rooms.filter((room) => /bedroom/i.test(room.name)).length;
+    const planningOccupants = bedroomCount > 0
+      ? bedroomCount === 1 ? 4 : bedroomCount === 2 ? 5 : bedroomCount === 3 ? 6 : 7
+      : null;
+    analysis.mepReport = {
+      electrical: {
+        connectedLoad: "Not determined; supply and appliance schedule required",
+        serviceEntrance: "Confirm meter location and sanctioned supply with the utility",
+        circuits: getElectricalRecommendations(template, record.tier)
+          .filter((item) => item.type === "circuit").map((item) => item.description),
+        solarPotential: "Roof area, shade, structure and utility connection need verification",
+        earthingType: "To be designed and tested by a qualified electrical professional",
+      },
+      plumbing: {
+        waterDemand: planningOccupants == null
+          ? "Occupancy not established; daily demand cannot be calculated"
+          : `SP 73:2023 Table 47 planning allowance: ${planningOccupants} occupants for ${bedroomCount} bedroom(s). Daily demand depends on actual occupants and the supply category in Table 48.`,
+        storageTank: "Capacity and support to be designed from verified demand and structure",
+        groundSump: "Size and location require water-connection and site-level details",
+        drainagePipe: "Size and gradient require a measured drainage and outfall plan",
+        sanitationType: "Confirm municipal sewer or approved on-site solution",
+      },
+      hvac: {
+        coolingLoad: "Not determined; room heat-load assessment required",
+        passiveStrategies: regulatoryProfile.designRecommendations,
+        ventilationNote: "Confirm opening areas and actual site orientation before sizing ventilation",
+      },
+    };
+    analysis.structuralScore = undefined;
+    analysis.foundationNote = "Foundation type, depth, concrete and reinforcement require geotechnical testing and a checked structural design.";
+    analysis.structuralReport = {
+      recommendedSystem: "Selection requires loads, spans and site-specific soil data",
+      columnGrid: "Not determined without a checked structural plan",
+      beamSizes: "Not determined without structural calculations",
+      slabThickness: "Not determined without structural calculations",
+      foundationDetail: "Not determined without geotechnical investigation and load design",
+      seismicDesign: "Confirm the site-specific seismic zone and engineering requirements",
+      steelGrade: "To be specified by the structural engineer",
+      warnings: ["The user-selected soil label is not a geotechnical report."],
+      engineerNote: "Obtain signed, checked structural drawings before construction or permit submission.",
+    };
+    delete analysis.boqSummary;
     res.json({ uploadId, analysis, template: { name: template.name, style: template.style, plotWidth: record.plotWidth, plotLength: record.plotLength, rooms: template.rooms.length } });
   } catch (err) {
     req.log.error({ err }, "Analyze error");

@@ -346,192 +346,87 @@ export const DESIGN_TEMPLATES: DesignTemplate[] = [
 
 export function getElectricalRecommendations(
   template: DesignTemplate,
-  tier: string,
+  _tier: string,
 ): InfrastructureElement[] {
-  const elements: InfrastructureElement[] = [];
-
-  if (tier === "free") {
-    elements.push({
-      id: "main-panel",
-      type: "main_panel",
-      description: "Main electrical panel",
-      x: 1,
-      y: 1,
-      color: "#F1C40F",
-    });
-    return elements;
-  }
-
-  elements.push(
+  // Points are schematic and derived from this project's rooms. A straight
+  // line between points is not an approved conduit route or a sized circuit.
+  const serviceX = template.plotWidth / 2;
+  const serviceY = Math.min(1, template.plotLength / 2);
+  return [
     {
       id: "main-panel",
       type: "main_panel",
-      description: "Main electrical distribution panel",
-      x: 1,
-      y: 1,
+      description: "Proposed distribution-board planning point; meter location, load, circuits, earthing and protective devices require a licensed electrical design (SP 73:2023 Chapter 9 refers to NBC 2016 Part 8, Section 2).",
+      x: serviceX,
+      y: serviceY,
       color: "#F1C40F",
     },
-    {
-      id: "living-circuit",
-      type: "circuit",
-      description: "Living room circuit (15A)",
-      x: 2,
-      y: 2,
-      endX: template.plotWidth - 2,
-      endY: template.plotLength / 4,
-      color: "#F39C12",
-    },
-    {
-      id: "bedroom-circuit",
-      type: "circuit",
-      description: "Bedroom circuits (10A each)",
-      x: 2,
-      y: template.plotLength / 2,
-      endX: template.plotWidth - 2,
-      endY: template.plotLength - 2,
-      color: "#E67E22",
-    },
-    {
-      id: "kitchen-circuit",
-      type: "circuit",
-      description: "Kitchen power circuit (20A)",
-      x: 2,
-      y: template.plotLength / 4,
-      endX: template.plotWidth / 2,
-      endY: template.plotLength / 2,
-      color: "#D35400",
-    },
-  );
-
-  if (tier === "premium") {
-    elements.push(
-      {
-        id: "solar-connection",
-        type: "solar",
-        description: "Solar panel connection points",
-        x: template.plotWidth / 4,
-        y: 0,
-        color: "#27AE60",
-      },
-      {
-        id: "ev-charger",
-        type: "ev_charger",
-        description: "EV charging point",
-        x: template.plotWidth - 3,
-        y: 2,
-        color: "#2ECC71",
-      },
-      {
-        id: "smart-home",
-        type: "smart_hub",
-        description: "Smart home automation hub",
-        x: template.plotWidth / 2,
-        y: template.plotLength / 2,
-        color: "#3498DB",
-      },
-    );
-  }
-
-  return elements;
+    ...template.rooms.flatMap((room, index) => {
+      if (/courtyard|garden|terrace|porch|parking|open space/i.test(room.name)) return [];
+      return [{
+        id: `room-power-${index}`,
+        type: "circuit",
+        description: `Indicative lighting and outlet planning for ${room.name}; circuit grouping and ratings are not determined.`,
+        x: serviceX,
+        y: serviceY,
+        endX: room.x + room.width / 2,
+        endY: room.y + room.length / 2,
+        color: /kitchen|utility/i.test(room.name) ? "#D35400" : "#F39C12",
+      }];
+    }),
+  ];
 }
 
 export function getPlumbingRecommendations(
   template: DesignTemplate,
-  tier: string,
+  _tier: string,
 ): InfrastructureElement[] {
-  const elements: InfrastructureElement[] = [];
+  const serviceX = Math.min(1, template.plotWidth / 2);
+  const serviceY = Math.min(1, template.plotLength / 2);
+  const collectionX = template.plotWidth / 2;
+  const collectionY = Math.max(0, template.plotLength - Math.min(1, template.plotLength / 2));
+  const wetRooms = template.rooms
+    .map((room, index) => ({ room, index }))
+    .filter(({ room }) => /kitchen|bath|wc|toilet|wash|utility|laundry|pantry/i.test(room.name));
 
-  if (tier === "free") {
-    elements.push({
-      id: "main-water",
-      type: "water_inlet",
-      description: "Main water supply inlet",
-      x: 0,
-      y: template.plotLength / 2,
-      color: "#3498DB",
-    });
-    return elements;
-  }
-
-  elements.push(
+  return [
     {
       id: "main-water",
       type: "water_inlet",
-      description: "Main water supply inlet",
-      x: 0,
-      y: template.plotLength / 2,
+      description: "Indicative potable-water entry; actual supply, backflow protection, storage and pipe sizing need local connection details and a plumbing design (SP 73:2023 Chapter 9).",
+      x: serviceX,
+      y: serviceY,
       color: "#2980B9",
     },
+    ...wetRooms.flatMap(({ room, index }) => {
+      const centerX = room.x + room.width / 2;
+      const centerY = room.y + room.length / 2;
+      return [
+        {
+          id: `wet-supply-${index}`,
+          type: "water_line",
+          description: `Indicative water supply to ${room.name}; fixtures and exact routing require a plumbing plan.`,
+          x: serviceX, y: serviceY, endX: centerX, endY: centerY,
+          color: "#3498DB",
+        },
+        {
+          id: `wet-drain-${index}`,
+          type: "drainage",
+          description: `Indicative waste collection from ${room.name}; sewer/septic outfall, treatment, gradient and pipe sizing are unverified.`,
+          x: centerX, y: centerY, endX: collectionX, endY: collectionY,
+          color: "#7F8C8D",
+        },
+      ];
+    }),
     {
-      id: "overhead-tank",
-      type: "overhead_tank",
-      description: "Overhead water storage tank",
-      x: template.plotWidth / 2,
-      y: 0,
-      color: "#3498DB",
-    },
-    {
-      id: "kitchen-water",
-      type: "water_line",
-      description: "Kitchen water supply line",
-      x: 0,
-      y: template.plotLength / 2,
-      endX: template.plotWidth / 2,
-      endY: template.plotLength / 3,
-      color: "#2980B9",
-    },
-    {
-      id: "bathroom-water",
-      type: "water_line",
-      description: "Bathroom water supply",
-      x: template.plotWidth / 2,
-      y: 0,
-      endX: template.plotWidth / 4,
-      endY: template.plotLength - 5,
-      color: "#3498DB",
-    },
-    {
-      id: "drainage",
-      type: "drainage",
-      description: "Main drainage pipe",
-      x: template.plotWidth / 2,
-      y: template.plotLength,
-      endX: template.plotWidth / 2,
-      endY: 0,
+      id: "waste-collection",
+      type: "planning_note",
+      description: "Indicative waste collection point only. SP 73:2023 Chapter 9 covers minimum kitchen, WC and bathing fitments; confirm the site's sewer/septic connection and current local rules before construction.",
+      x: collectionX,
+      y: collectionY,
       color: "#7F8C8D",
     },
-  );
-
-  if (tier === "premium") {
-    elements.push(
-      {
-        id: "rainwater-harvesting",
-        type: "rainwater_harvest",
-        description: "Rainwater harvesting system",
-        x: template.plotWidth - 2,
-        y: 2,
-        color: "#1ABC9C",
-      },
-      {
-        id: "sewage-treatment",
-        type: "sewage_treatment",
-        description: "Sewage treatment plant connection",
-        x: template.plotWidth - 2,
-        y: template.plotLength - 2,
-        color: "#95A5A6",
-      },
-      {
-        id: "borewell",
-        type: "borewell",
-        description: "Borewell connection point",
-        x: 2,
-        y: template.plotLength - 2,
-        color: "#27AE60",
-      },
-    );
-  }
-
-  return elements;
+  ];
 }
 
 export function getCostEstimate(

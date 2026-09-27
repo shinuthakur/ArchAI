@@ -11,10 +11,27 @@ import {
 } from "lucide-react";
 import { useDesignDetails } from "@/hooks/use-infra-api";
 import { ThreeScene } from "@/components/viewer/ThreeScene";
+import { IsometricFallback } from "@/components/viewer/IsometricFallback";
 import { formatCurrency } from "@/lib/utils";
 import { generateCADReport } from "@/lib/generateCAD";
 import FloorPlanEditor, { type EditorRoom } from "@/components/editor/FloorPlanEditor";
 import { FrontElevationGallery } from "@/components/viewer/FrontElevationGallery";
+
+// Probe before React Three Fiber can create a renderer. Cache the result for this page session.
+let usableWebGL: boolean | null = null;
+function detectWebGL(): boolean {
+  if (usableWebGL !== null) return usableWebGL;
+  try {
+    const canvas = document.createElement("canvas");
+    const gl = (canvas.getContext("webgl2", { failIfMajorPerformanceCaveat: true }) ||
+      canvas.getContext("webgl", { failIfMajorPerformanceCaveat: true })) as WebGLRenderingContext | null;
+    usableWebGL = !!gl && !!gl.getParameter(gl.VERSION);
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  } catch {
+    usableWebGL = false;
+  }
+  return usableWebGL;
+}
 
 type AnalysisData = {
   spaceScore: number;
@@ -91,6 +108,10 @@ type GeoData = {
   regionalTerms?: string[];
   authorityConfidence?: "specific" | "state-level" | "local-input-needed";
 };
+
+function formatMepDescription(description: string) {
+  return description.replace(/\b\d+(?:\.\d+)?\s*A\b/gi, "rating not determined");
+}
 
 function ScoreMeter({ value, label, icon, color }: { value: number; label: string; icon: React.ReactNode; color: string }) {
   const [displayed, setDisplayed] = useState(0);
@@ -339,7 +360,7 @@ function AIArchitectReport({
                   </div>
                 )}
                 <div className="bg-gray-900 text-white rounded-xl p-3 text-xs leading-relaxed">
-                  <span className="font-bold text-amber-400">⚠ Professional Requirement: </span>
+                  <span className="font-bold text-amber-400">Professional Requirement: </span>
                   {analysis.structuralReport.engineerNote}
                 </div>
               </div>
@@ -634,6 +655,8 @@ export default function Preview() {
   const params = useParams();
   const uploadId = params.uploadId as string;
   const { data, isLoading, isError } = useDesignDetails(uploadId);
+  const [webglSupported, setWebglSupported] = useState<boolean | null>(usableWebGL);
+  useEffect(() => { setWebglSupported(detectWebGL()); }, []);
 
   const STYLE_IMAGES: Record<string, string> = {
     modern:               `${import.meta.env.BASE_URL}images/home-modern.png`,
@@ -664,6 +687,9 @@ export default function Preview() {
 
   const [viewMode, setViewMode] = useState<"render" | "elevation" | "3d" | "2d">("render");
   const [activeTab, setActiveTab] = useState<"rooms" | "infra" | "cost">("rooms");
+  const [activeInfraLayer, setActiveInfraLayer] = useState<"electrical" | "plumbing">("electrical");
+  const [showElectricalLayer, setShowElectricalLayer] = useState(false);
+  const [showPlumbingLayer, setShowPlumbingLayer] = useState(false);
   const [analysisData, setAnalysisData] = useState<AnalysisData | null>(null);
   const [cadExporting, setCadExporting] = useState(false);
 
@@ -843,12 +869,12 @@ export default function Preview() {
                     )}
                     {geoData?.climate && (
                       <span className="flex items-center gap-1 px-2 py-0.5 bg-amber-50 text-amber-700 rounded-full text-[10px] font-semibold">
-                        ☀ {geoData.climate}
+                        Climate: {geoData.climate}
                       </span>
                     )}
                     {soilData && (
                       <span className="flex items-center gap-1 px-2 py-0.5 bg-stone-100 text-stone-700 rounded-full text-[10px] font-semibold">
-                        🪨 {soilData.label}
+                        Soil: {soilData.label}
                       </span>
                     )}
                   </div>
@@ -958,7 +984,7 @@ export default function Preview() {
                       </div>
                       {geoData.applicableRegulations?.length ? (
                         <details className="border-t border-blue-100 pt-3">
-                          <summary className="cursor-pointer text-xs font-semibold text-blue-800">Applicable regulations</summary>
+                          <summary className="cursor-pointer text-xs font-semibold text-blue-800">Regulations to verify</summary>
                           <ul className="mt-2 list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-blue-900/75">
                             {geoData.applicableRegulations.map((item) => <li key={item}>{item}</li>)}
                           </ul>
@@ -984,29 +1010,74 @@ export default function Preview() {
                   </div>
                 )}
 
-                <div>
-                  <h3 className="font-semibold flex items-center gap-2 text-foreground mb-3"><Zap className="w-4 h-4 text-amber-500" /> Electrical Plan</h3>
-                  <div className="space-y-2">
-                    {recommendations.electrical.map((el: { description: string }, i: number) => (
-                      <div key={i} className="text-sm p-3 bg-amber-50/50 rounded-xl border border-amber-100 flex items-start gap-3">
-                        <div className="w-2 h-2 mt-1.5 rounded-full bg-amber-500 shrink-0"></div>
-                        <span className="text-amber-900/80 leading-snug">{el.description}</span>
-                      </div>
-                    ))}
+                <section aria-label="Electrical and plumbing design recommendations">
+                  <div className="grid grid-cols-2 gap-2 mb-3">
+                    <button
+                      type="button"
+                      onClick={() => setActiveInfraLayer("electrical")}
+                      aria-pressed={activeInfraLayer === "electrical"}
+                      className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold transition-colors ${activeInfraLayer === "electrical" ? "border-amber-300 bg-amber-50 text-amber-900" : "border-border bg-background text-muted-foreground hover:bg-muted"}`}
+                    >
+                      <Zap className="w-4 h-4 text-amber-500" />
+                      Electrical
+                      <span className="rounded-full bg-white/80 px-1.5 py-0.5 text-[10px]">{recommendations.electrical.length}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveInfraLayer("plumbing")}
+                      aria-pressed={activeInfraLayer === "plumbing"}
+                      className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold transition-colors ${activeInfraLayer === "plumbing" ? "border-blue-300 bg-blue-50 text-blue-900" : "border-border bg-background text-muted-foreground hover:bg-muted"}`}
+                    >
+                      <Droplets className="w-4 h-4 text-blue-500" />
+                      Plumbing
+                      <span className="rounded-full bg-white/80 px-1.5 py-0.5 text-[10px]">{recommendations.plumbing.length}</span>
+                    </button>
                   </div>
-                </div>
 
-                <div>
-                  <h3 className="font-semibold flex items-center gap-2 text-foreground mb-3"><Droplets className="w-4 h-4 text-blue-500" /> Plumbing Routes</h3>
-                  <div className="space-y-2">
-                    {recommendations.plumbing.map((pl: { description: string }, i: number) => (
-                      <div key={i} className="text-sm p-3 bg-blue-50/50 rounded-xl border border-blue-100 flex items-start gap-3">
-                        <div className="w-2 h-2 mt-1.5 rounded-full bg-blue-500 shrink-0"></div>
-                        <span className="text-blue-900/80 leading-snug">{pl.description}</span>
+                  <div className={`rounded-2xl border p-4 ${activeInfraLayer === "electrical" ? "border-amber-100 bg-amber-50/30" : "border-blue-100 bg-blue-50/30"}`}>
+                    <div className="mb-3 flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="font-semibold flex items-center gap-2 text-foreground">
+                          {activeInfraLayer === "electrical"
+                            ? <><Zap className="w-4 h-4 text-amber-500" /> Electrical concept</>
+                            : <><Droplets className="w-4 h-4 text-blue-500" /> Plumbing concept</>}
+                        </h3>
+                        <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                          Project-specific layout suggestions from the design response; conceptual locations only, not an engineered or approved plan.
+                        </p>
                       </div>
-                    ))}
+                      <span className="shrink-0 rounded-full bg-white px-2 py-1 text-[10px] font-semibold text-muted-foreground border border-border">
+                        {activeInfraLayer === "electrical" ? recommendations.electrical.length : recommendations.plumbing.length} items
+                      </span>
+                    </div>
+                    <div className="space-y-2">
+                      {(activeInfraLayer === "electrical" ? recommendations.electrical : recommendations.plumbing).map((item, i) => (
+                        <div key={item.id ?? i} className="rounded-xl border border-white/80 bg-white/80 p-3">
+                          <div className="flex items-start gap-2">
+                            <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${activeInfraLayer === "electrical" ? "bg-amber-500" : "bg-blue-500"}`} />
+                            <div className="min-w-0">
+                              <p className="text-sm leading-snug text-foreground">{formatMepDescription(item.description)}</p>
+                              <p className="mt-1 text-[10px] text-muted-foreground">
+                                {item.type.replace(/_/g, " ")} · conceptual position {item.x.toFixed(1)}, {item.y.toFixed(1)} ft from plot origin
+                                {item.endX !== undefined && item.endY !== undefined
+                                  ? ` · route endpoint ${item.endX.toFixed(1)}, ${item.endY.toFixed(1)} ft`
+                                  : ""}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                      {(activeInfraLayer === "electrical" ? recommendations.electrical : recommendations.plumbing).length === 0 && (
+                        <p className="rounded-xl border border-dashed border-border bg-white/70 p-3 text-sm text-muted-foreground">
+                          No {activeInfraLayer} recommendations were returned for this project.
+                        </p>
+                      )}
+                    </div>
+                    <p className="mt-3 border-t border-border/70 pt-2 text-[10px] leading-relaxed text-muted-foreground">
+                      Counts show returned concept elements only. No electrical load, circuit rating, pipe sizing, code compliance, or approval is established here; a qualified designer must verify the project.
+                    </p>
                   </div>
-                </div>
+                </section>
 
                 <div>
                   <h3 className="font-semibold flex items-center gap-2 text-foreground mb-3"><Layers className="w-4 h-4 text-purple-500" /> Structural Notes</h3>
@@ -1036,6 +1107,9 @@ export default function Preview() {
                       <IndianRupee className="absolute -bottom-4 -right-4 w-24 h-24 text-white/5" />
                       <p className="text-white/70 text-sm font-medium mb-1">Total Estimated Cost</p>
                       <h2 className="text-3xl font-bold tracking-tight">{formatCurrency(costEstimate.total)}</h2>
+                      <p className="mt-3 rounded-lg border border-amber-300/50 bg-amber-400/15 px-3 py-2 text-xs font-semibold leading-relaxed text-amber-100">
+                        Illustrative plot-area budget only — not a project quotation or approved built-up area. Local quotations and a measured plan are required.
+                      </p>
                       {soilData && (
                         <p className="text-white/50 text-xs mt-2">Foundation cost impact: {soilData.costImpact}</p>
                       )}
@@ -1120,7 +1194,7 @@ export default function Preview() {
                   )}
                   {soilData && (
                     <div className="bg-black/40 backdrop-blur-md text-white text-[10px] font-semibold px-3 py-1.5 rounded-full border border-white/10">
-                      🪨 {soilData.label}
+                      Soil: {soilData.label}
                     </div>
                   )}
                 </div>
@@ -1138,15 +1212,20 @@ export default function Preview() {
                     </span>
                     {geoData?.climate && (
                       <span className="px-2.5 py-1 bg-amber-500/70 backdrop-blur-sm text-white text-xs font-semibold rounded-full border border-amber-400/40">
-                        ☀ {geoData.climate}
+                        Climate: {geoData.climate}
                       </span>
                     )}
                     {!isFree && costEstimate && (
-                      <span className="px-2.5 py-1 bg-primary/80 backdrop-blur-sm text-white text-xs font-semibold rounded-full border border-primary/40">
-                        Est. ₹{(costEstimate.total / 100000).toFixed(1)}L
+                      <span className="px-2.5 py-1 bg-amber-500/90 backdrop-blur-sm text-white text-xs font-semibold rounded-full border border-amber-300/50">
+                        Illustrative budget ₹{(costEstimate.total / 100000).toFixed(1)}L
                       </span>
                     )}
                   </div>
+                  {!isFree && costEstimate && (
+                    <p className="mt-2 max-w-2xl rounded-lg border border-amber-200/50 bg-black/55 px-3 py-2 text-[11px] font-semibold leading-relaxed text-amber-50">
+                      Plot-area budget only—not a project quotation or approved built-up area. Local quotations and a measured plan are required.
+                    </p>
+                  )}
                   <button
                     onClick={() => setViewMode("3d")}
                     className="mt-4 flex items-center gap-2 px-4 py-2 bg-white/10 hover:bg-white/20 border border-white/20 backdrop-blur-sm text-white text-xs font-semibold rounded-xl transition-all"
@@ -1187,15 +1266,43 @@ export default function Preview() {
 
           {/* 3D view hint */}
           {viewMode === "3d" && (
-            <div className="absolute bottom-6 right-6 z-20 bg-black/60 backdrop-blur-md text-white text-xs px-4 py-2 rounded-full flex items-center gap-3">
-              <Info className="w-4 h-4 text-white/70" />
-              <span>Left click to rotate · Scroll to zoom · Right click to pan</span>
-            </div>
+            <>
+              <div className="absolute top-5 left-5 z-20 flex gap-2 rounded-xl border border-white/50 bg-white/90 p-2 shadow-lg backdrop-blur">
+                <button
+                  type="button"
+                  onClick={() => setShowElectricalLayer((visible) => !visible)}
+                  aria-pressed={showElectricalLayer}
+                  className={`flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${showElectricalLayer ? "bg-amber-100 text-amber-900" : "bg-gray-100 text-gray-500"}`}
+                >
+                  <Zap className="h-3.5 w-3.5" /> Electrical ({recommendations.electrical.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowPlumbingLayer((visible) => !visible)}
+                  aria-pressed={showPlumbingLayer}
+                  className={`flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${showPlumbingLayer ? "bg-blue-100 text-blue-900" : "bg-gray-100 text-gray-500"}`}
+                >
+                  <Droplets className="h-3.5 w-3.5" /> Plumbing ({recommendations.plumbing.length})
+                </button>
+              </div>
+              {webglSupported && <div className="absolute bottom-6 right-6 z-20 bg-black/60 backdrop-blur-md text-white text-xs px-4 py-2 rounded-full flex items-center gap-3">
+                <Info className="w-4 h-4 text-white/70" />
+                <span>Left click to rotate · Scroll to zoom · Right click to pan</span>
+              </div>}
+            </>
           )}
 
           {/* 3D Canvas */}
           {viewMode === "3d" && (
-            <Suspense fallback={
+            webglSupported === false
+              ? <IsometricFallback template={liveTemplate ?? template}
+                  electrical={showElectricalLayer ? recommendations.electrical : []}
+                  plumbing={showPlumbingLayer ? recommendations.plumbing : []} />
+              : webglSupported === null
+              ? <div className="absolute inset-0 flex items-center justify-center bg-[#e9e9df]">
+                  <div className="h-2 w-36 animate-pulse rounded-full bg-[#c5cec4]" aria-label="Preparing design view" />
+                </div>
+              : <Suspense fallback={
               <div className="absolute inset-0 flex items-center justify-center z-30 bg-background/50 backdrop-blur-sm">
                 <Loader2 className="w-8 h-8 animate-spin text-primary" />
               </div>
@@ -1203,7 +1310,11 @@ export default function Preview() {
               <Canvas shadows camera={{ position: [0, 120, 120], fov: 42 }}>
                 <ThreeScene
                   template={liveTemplate ?? template}
-                  recommendations={recommendations}
+                  recommendations={{
+                    ...recommendations,
+                    electrical: showElectricalLayer ? recommendations.electrical : [],
+                    plumbing: showPlumbingLayer ? recommendations.plumbing : [],
+                  }}
                   viewMode="3d"
                 />
               </Canvas>
@@ -1220,6 +1331,9 @@ export default function Preview() {
                 onChange={setEditableRooms}
                 onReset={() => setEditableRooms(baseRooms)}
               />
+              {webglSupported === false && <div className="pointer-events-none absolute bottom-3 right-3 max-w-[240px] rounded-lg border border-[#c6c5b7] bg-[#f8f5ed]/95 px-3 py-2 text-[10px] font-semibold leading-snug text-[#476056] shadow-sm sm:bottom-5 sm:right-5 sm:max-w-xs sm:text-xs">
+                Conceptual SVG floor plan. WebGL is unavailable; dimensions and room positions follow the supplied design, not an approved construction drawing.
+              </div>}
             </div>
           )}
 

@@ -3,3 +3,4 @@
 - [ArchAI Plot Vision](archai-plot-vision.md) — only trust AI dimensions when a visible scale, label, survey reference, or known object supports them
 - [ArchAI Front Elevations](archai-front-elevations.md) — facade concepts use the uploaded plot as context plus exact dimensions; outputs are explicitly non-permit concepts
 - [ArchAI AI provider verification](archai-ai-provider.md) — proxy environment variables do not prove the Replit AI service is configured; verify a live call before relying on it
+- [ArchAI WebGL previews](archai-webgl-preview.md) — some preview browsers disable WebGL; verify 3D in the browser and keep a non-WebGL view available

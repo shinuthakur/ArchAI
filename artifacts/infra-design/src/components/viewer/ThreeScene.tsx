@@ -2,6 +2,7 @@ import { useRef, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { OrbitControls, Grid, Line, Text } from '@react-three/drei';
 import * as THREE from 'three';
+import { ArchitecturalRoom } from './ArchitecturalRoom';
 
 interface Room {
   name: string;
@@ -30,6 +31,7 @@ interface ThreeSceneProps {
     plotWidth: number;
     plotLength: number;
     rooms: Room[];
+    style?: string;
   };
   recommendations: {
     electrical: InfraElement[];
@@ -212,14 +214,16 @@ function RoomBox({ room, offsetX, offsetZ, viewMode }: {
 
 // ── compound wall ─────────────────────────────────────────────────────────────
 
-function CompoundWall({ plotWidth, plotLength, offsetX, offsetZ }: {
-  plotWidth: number; plotLength: number; offsetX: number; offsetZ: number;
+function CompoundWall({ plotWidth, plotLength }: {
+  plotWidth: number; plotLength: number;
 }) {
-  const WALL_H = 18;
-  const WALL_T = 1.5;
+  // Low boundary and open gate: a full-height compound wall would hide the plan.
+  const WALL_H = 3.6;
+  const WALL_T = 1.6;
   const W = plotWidth  * SCALE;
   const L = plotLength * SCALE;
-  const wallColor = "#d6d3d1";
+  const wallColor = "#b7aa92";
+  const gate = Math.min(24, W * .24);
 
   return (
     <group>
@@ -228,11 +232,21 @@ function CompoundWall({ plotWidth, plotLength, offsetX, offsetZ }: {
         <boxGeometry args={[W + WALL_T * 2, WALL_H, WALL_T]} />
         <meshStandardMaterial color={wallColor} roughness={0.7} />
       </mesh>
-      {/* South wall */}
-      <mesh position={[0, WALL_H / 2, L / 2]} castShadow receiveShadow>
-        <boxGeometry args={[W + WALL_T * 2, WALL_H, WALL_T]} />
-        <meshStandardMaterial color={wallColor} roughness={0.7} />
-      </mesh>
+      {/* South entrance stays open; two stone piers describe the gate. */}
+      {[-1, 1].map(side => <group key={side}>
+        <mesh position={[side * (W + gate) / 4, WALL_H / 2, L / 2]} castShadow receiveShadow>
+          <boxGeometry args={[(W - gate) / 2, WALL_H, WALL_T]} />
+          <meshStandardMaterial color={wallColor} roughness={.8} />
+        </mesh>
+        <mesh position={[side * gate / 2, 3.2, L / 2]} castShadow>
+          <boxGeometry args={[2.6, 6.4, 2.6]} />
+          <meshStandardMaterial color="#d8c8aa" roughness={.8} />
+        </mesh>
+        <mesh position={[side * gate / 2, 6.6, L / 2]} castShadow>
+          <boxGeometry args={[3.4, .45, 3.4]} />
+          <meshStandardMaterial color="#9d896e" roughness={.75} />
+        </mesh>
+      </group>)}
       {/* West wall */}
       <mesh position={[-W / 2, WALL_H / 2, 0]} castShadow receiveShadow>
         <boxGeometry args={[WALL_T, WALL_H, L]} />
@@ -243,6 +257,17 @@ function CompoundWall({ plotWidth, plotLength, offsetX, offsetZ }: {
         <boxGeometry args={[WALL_T, WALL_H, L]} />
         <meshStandardMaterial color={wallColor} roughness={0.7} />
       </mesh>
+      {/* Restrained coping gives the boundary a legible finished edge. */}
+      {[-1, 1].map(side => <group key={side}>
+        <mesh position={[side * W / 2, WALL_H + .2, 0]}>
+          <boxGeometry args={[2.1, .4, L]} />
+          <meshStandardMaterial color="#e0d1b5" />
+        </mesh>
+        <mesh position={[side * (W + gate) / 4, WALL_H + .2, L / 2]}>
+          <boxGeometry args={[(W - gate) / 2, .4, 2.1]} />
+          <meshStandardMaterial color="#e0d1b5" />
+        </mesh>
+      </group>)}
     </group>
   );
 }
@@ -262,6 +287,7 @@ export function ThreeScene({ template, recommendations, viewMode }: ThreeScenePr
 
   const offsetX = (template.plotWidth  * SCALE) / 2;
   const offsetZ = (template.plotLength * SCALE) / 2;
+  const shadowExtent = Math.max(offsetX, offsetZ) + 55;
 
   function getPos(x: number, y: number, h = 0): [number, number, number] {
     return [(x * SCALE) - offsetX, h / 2, (y * SCALE) - offsetZ];
@@ -270,20 +296,20 @@ export function ThreeScene({ template, recommendations, viewMode }: ThreeScenePr
   return (
     <group>
       {/* Lighting */}
-      <ambientLight intensity={viewMode === '2d' ? 1.2 : 0.7} />
+      <ambientLight intensity={viewMode === '2d' ? 1.2 : 0.8} />
       <directionalLight
-        position={[80, 120, 80]}
-        intensity={1.2}
+        position={[-85, 150, 110]}
+        intensity={1.8}
         castShadow
         shadow-mapSize={[2048, 2048]}
-        shadow-camera-far={500}
-        shadow-camera-left={-200}
-        shadow-camera-right={200}
-        shadow-camera-top={200}
-        shadow-camera-bottom={-200}
+        shadow-bias={-0.0002}
+        shadow-camera-far={Math.max(500, shadowExtent * 3)}
+        shadow-camera-left={-shadowExtent}
+        shadow-camera-right={shadowExtent}
+        shadow-camera-top={shadowExtent}
+        shadow-camera-bottom={-shadowExtent}
       />
-      <pointLight position={[-80, 80, -80]} intensity={0.5} color="#fef3c7" />
-      <pointLight position={[80,  60,  80]} intensity={0.3} color="#e0f2fe" />
+      <hemisphereLight args={['#e6f0e7', '#ad9579', .65]} />
 
       <OrbitControls
         makeDefault
@@ -297,21 +323,21 @@ export function ThreeScene({ template, recommendations, viewMode }: ThreeScenePr
       {/* Ground plane */}
       <mesh position={[0, -0.6, 0]} receiveShadow>
         <boxGeometry args={[template.plotWidth * SCALE + 40, 1.2, template.plotLength * SCALE + 40]} />
-        <meshStandardMaterial color="#e8e8e0" roughness={0.9} />
+        <meshStandardMaterial color="#d4d6c9" roughness={0.95} />
       </mesh>
 
       {/* Plot base */}
       <mesh position={[0, -0.3, 0]} receiveShadow>
         <boxGeometry args={[template.plotWidth * SCALE, 0.6, template.plotLength * SCALE]} />
-        <meshStandardMaterial color="#f5f5f0" roughness={0.85} />
+        <meshStandardMaterial color="#eee5d4" roughness={0.85} />
       </mesh>
 
       <Grid
         infiniteGrid
         fadeDistance={300}
         fadeStrength={6}
-        cellColor="#d0d0c8"
-        sectionColor="#b0b0a8"
+        cellColor="#bbb9aa"
+        sectionColor="#a6a495"
         cellSize={SCALE}
         sectionSize={SCALE * 5}
       />
@@ -322,20 +348,16 @@ export function ThreeScene({ template, recommendations, viewMode }: ThreeScenePr
           <CompoundWall
             plotWidth={template.plotWidth}
             plotLength={template.plotLength}
-            offsetX={offsetX}
-            offsetZ={offsetZ}
           />
         )}
 
-        {/* Room boxes */}
+        {/* Cutaway rooms reveal the plan rather than hiding it beneath opaque roofs. */}
         {template.rooms.map((room, idx) => (
-          <RoomBox
-            key={`room-${idx}-${room.name}`}
-            room={room}
-            offsetX={offsetX}
-            offsetZ={offsetZ}
-            viewMode={viewMode}
-          />
+          viewMode === '3d'
+            ? <ArchitecturalRoom key={`room-${idx}-${room.name}`} room={room}
+                rooms={template.rooms} offsetX={offsetX} offsetZ={offsetZ} style={template.style} />
+            : <RoomBox key={`room-${idx}-${room.name}`} room={room}
+                offsetX={offsetX} offsetZ={offsetZ} viewMode={viewMode} />
         ))}
 
         {/* Electrical lines */}

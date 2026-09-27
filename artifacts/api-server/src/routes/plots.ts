@@ -4,6 +4,7 @@ import path from "path";
 import { randomUUID } from "crypto";
 import fs from "fs";
 import OpenAI from "openai";
+import { generateGeminiImage, GeminiImageError } from "../services/geminiImage.js";
 import {
   generateDynamicTemplate,
   getElectricalRecommendations,
@@ -59,6 +60,7 @@ const uploadStore = new Map<
   {
     uploadId: string;
     filename: string;
+    imageMimeType?: string;
     projectName: string;
     location: string;
     district: string;
@@ -380,6 +382,7 @@ router.post("/upload", upload.single("image"), (req, res) => {
   uploadStore.set(uploadId, {
     uploadId,
     filename: req.file?.filename || "no-image",
+    imageMimeType: req.file?.mimetype,
     projectName,
     location,
     district,
@@ -438,6 +441,10 @@ router.post("/:uploadId/front-elevations", async (req, res) => {
     ? path.join(uploadDir, record.filename)
     : null;
   const hasSourceImage = Boolean(sourceImagePath && fs.existsSync(sourceImagePath));
+  if (sourceImagePath && !hasSourceImage) {
+    res.status(410).json({ error: "PLOT_IMAGE_UNAVAILABLE", message: "The uploaded plot image is no longer available. Upload it again before generating elevations." });
+    return;
+  }
   const styleCues: Record<string, string> = {
     kerala_traditional: "Kerala Nalukettu: Poomukham, Charupadi, deep Mangalore-tile roof, laterite plinth and monsoon drainage; keep the frontage modest.",
     tamil_traditional: "Tamil residential tradition: shaded Thinnai, Kolam threshold, Mutram-inspired light and jaali; avoid temple or palace ornament.",
@@ -503,7 +510,10 @@ router.post("/:uploadId/front-elevations", async (req, res) => {
   ];
 
   try {
-    const { editImages, generateImageBuffer } = await import("@workspace/integrations-openai-ai-server");
+    if (!process.env.GEMINI_API_KEY) {
+      res.status(503).json({ error: "GEMINI_NOT_CONFIGURED", message: "Gemini image generation is not configured yet. Add the Gemini API key and try again." });
+      return;
+    }
     const commonBrief = `This is a plot-specific, self-build front elevation for a real Indian family residence.
 Project: ${record.projectName}.
 Chosen residential style: ${template.name}. ${styleCues[record.plotStyle] ?? "Follow the selected architectural style and local climate."}
@@ -543,9 +553,12 @@ Design intent: ${direction.intent}
 
 Generate a polished architectural front-elevation concept image. Make the result materially specific, calm, and buildable. Keep the facade composition different from the other directions through its massing, shading, material balance, and opening rhythm, while retaining the same plot constraints.`;
 
-      const imageBuffer = hasSourceImage
-        ? await editImages([sourceImagePath!], prompt, undefined, "1536x1024")
-        : await generateImageBuffer(prompt, "1536x1024");
+      const { buffer: imageBuffer, mimeType } = await generateGeminiImage(
+        prompt,
+        hasSourceImage && sourceImagePath
+          ? { path: sourceImagePath, mimeType: record.imageMimeType || "image/jpeg" }
+          : undefined,
+      );
 
       return {
         id: `${uploadId}-elevation-${index + 1}`,
@@ -563,7 +576,7 @@ Generate a polished architectural front-elevation concept image. Make the result
           `Jurisdiction: ${record.localAuthority || "local authority to be confirmed"}; use the applicable regulations and planning constraints in the project brief.`,
           "Before ordering materials, measure the built wall, verify the finished floor level and plinth height, and mark drainage/electrical service points on site.",
         ].join(" "),
-        imageDataUrl: `data:image/png;base64,${imageBuffer.toString("base64")}`,
+        imageDataUrl: `data:${mimeType};base64,${imageBuffer.toString("base64")}`,
       };
     });
 
@@ -574,18 +587,11 @@ Generate a polished architectural front-elevation concept image. Make the result
 
     if (elevations.length === 0) {
       const firstRejected = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
-      console.error("Front elevation generation failed:", firstRejected?.reason);
-      const providerMessage = firstRejected?.reason instanceof Error
-        ? firstRejected.reason.message
-        : String(firstRejected?.reason ?? "");
-      if (
-        providerMessage.includes("no credits remaining") ||
-        providerMessage.includes("insufficient_quota") ||
-        (firstRejected?.reason && typeof firstRejected.reason === "object" && "status" in firstRejected.reason && firstRejected.reason.status === 429)
-      ) {
-        res.status(402).json({
-          error: "IMAGE_PROVIDER_NO_CREDITS",
-          message: "Image generation needs available OpenAI API credits. Add image/API credit to the connected OpenAI account, then choose Generate again.",
+      req.log.warn({ status: firstRejected?.reason instanceof GeminiImageError ? firstRejected.reason.status : undefined }, "Front elevation generation failed");
+      if (firstRejected?.reason instanceof GeminiImageError) {
+        res.status(firstRejected.reason.status === 429 ? 429 : firstRejected.reason.status).json({
+          error: "GEMINI_IMAGE_UNAVAILABLE",
+          message: firstRejected.reason.message,
         });
         return;
       }
@@ -604,8 +610,8 @@ Generate a polished architectural front-elevation concept image. Make the result
       elevations,
     });
   } catch (err) {
-    console.error("Front elevation generator error:", err);
-    res.status(500).json({ error: "Front elevation generation is unavailable right now." });
+    req.log.error({ err }, "Front elevation generator error");
+    res.status(500).json({ error: "FRONT_ELEVATION_GENERATION_FAILED", message: "Front elevation generation is unavailable right now." });
   }
 });
 

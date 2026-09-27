@@ -4,8 +4,7 @@ import OpenAI from "openai";
 const router = Router();
 
 const openai = new OpenAI({
-  baseURL: process.env["AI_INTEGRATIONS_OPENAI_BASE_URL"],
-  apiKey: process.env["AI_INTEGRATIONS_OPENAI_API_KEY"] || "dummy",
+  apiKey: process.env["OPENAI_API_KEY"] || "not-configured",
 });
 
 const SYSTEM_PROMPT = `You are ArchAI — India's most advanced AI Architect, equivalent to a PhD-qualified architect with 25+ years of experience across residential, commercial, institutional, and industrial projects. You operate as a complete digital architecture firm: architect, structural engineer, MEP consultant, quantity surveyor, Vastu expert, interior designer, sustainability consultant, and building code authority — all in one.
@@ -436,6 +435,9 @@ You provide conceptual and advisory information; you do not replace a licensed a
 
 router.post("/message", async (req, res) => {
   try {
+    if (!process.env["OPENAI_API_KEY"]) {
+      return res.status(503).json({ error: "OpenAI API key is not configured" });
+    }
     const { messages } = req.body as {
       messages: Array<{ role: "user" | "assistant"; content: string }>;
     };

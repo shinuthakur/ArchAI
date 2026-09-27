@@ -3,7 +3,7 @@ import multer from "multer";
 import path from "path";
 import { randomUUID } from "crypto";
 import fs from "fs";
-import { openai } from "@workspace/integrations-openai-ai-server";
+import OpenAI from "openai";
 import {
   generateDynamicTemplate,
   getElectricalRecommendations,
@@ -15,10 +15,14 @@ import {
 
 const router: IRouter = Router();
 
-// Shared text-report helper using the project's existing Replit AI integration.
-async function callGemini(prompt: string, maxTokens = 4096): Promise<string> {
+const openai = new OpenAI({ apiKey: process.env["OPENAI_API_KEY"] || "not-configured" });
+
+// Text and vision reports use the user's OpenAI key; unavailable calls fail
+// explicitly instead of returning fabricated technical advice.
+async function callReportAI(prompt: string, maxTokens = 4096): Promise<string> {
+  if (!process.env["OPENAI_API_KEY"]) throw new Error("OPENAI_API_KEY is not configured");
   const response = await openai.chat.completions.create({
-    model: "gpt-5.4-mini",
+    model: "gpt-4o",
     max_completion_tokens: maxTokens,
     messages: [{ role: "user", content: prompt }],
   });
@@ -275,8 +279,9 @@ Return ONLY valid JSON matching this structure. Use null for unknown numbers, em
 }`;
 
   try {
+    if (!process.env["OPENAI_API_KEY"]) throw new Error("OPENAI_API_KEY is not configured");
     const vision = await openai.chat.completions.create({
-      model: "gpt-5.4-mini",
+      model: "gpt-4o",
       max_completion_tokens: 2048,
       messages: [{
         role: "user",
@@ -839,7 +844,7 @@ Return ONLY this exact JSON structure (all fields required, be specific and tech
 }`;
 
   try {
-    const rawText = await callGemini(prompt, 4096);
+    const rawText = await callReportAI(prompt, 4096);
     let analysis: Record<string, unknown>;
     try {
       const jsonMatch = rawText.match(/\{[\s\S]*\}/);
@@ -1048,7 +1053,7 @@ Return ONLY valid JSON — an indicative BOQ with locally variable rates:
 }`;
 
   try {
-    const rawText = await callGemini(prompt, 4096);
+    const rawText = await callReportAI(prompt, 4096);
     let boq: Record<string, unknown>;
     try {
       const jsonMatch = rawText.match(/\{[\s\S]*\}/);
@@ -1251,7 +1256,7 @@ Return this JSON. For design-dependent values, put the stated verification requi
 }`;
 
   try {
-    const rawText = await callGemini(prompt, 3000);
+    const rawText = await callReportAI(prompt, 3000);
     let structural: Record<string, unknown>;
     try {
       const jsonMatch = rawText.match(/\{[\s\S]*\}/);

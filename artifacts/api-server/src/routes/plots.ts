@@ -545,7 +545,7 @@ Design constraints:
 - Do not invent exact setback, FAR/FSI, coverage, height, or approval numbers; use the jurisdiction context as a design constraint and keep uncertain values out of the image.
 - This image is the visual front-elevation choice. The returned builder brief carries the measurements and practical instructions separately.`;
 
-    const jobs = directions.slice(0, count).map(async (direction, index) => {
+    const jobs = directions.slice(0, count).map((direction, index) => async () => {
       const prompt = `${commonBrief}
 
 Facade direction: ${direction.title}.
@@ -580,9 +580,15 @@ Generate a polished architectural front-elevation concept image. Make the result
       };
     });
 
-    const results = await Promise.allSettled(jobs);
+    // Probe the first concept before starting the other four so an account
+    // with no image quota does not issue several paid-provider calls at once.
+    const first = await Promise.allSettled([jobs[0]()]);
+    const rest = first[0].status === "fulfilled"
+      ? await Promise.allSettled(jobs.slice(1).map((job) => job()))
+      : [];
+    const results = [...first, ...rest];
     const elevations = results
-      .filter((result): result is PromiseFulfilledResult<Awaited<(typeof jobs)[number]>> => result.status === "fulfilled")
+      .filter((result): result is PromiseFulfilledResult<Awaited<ReturnType<(typeof jobs)[number]>>> => result.status === "fulfilled")
       .map((result) => result.value);
 
     if (elevations.length === 0) {

@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { generateGeminiImage, GeminiImageError } from "../src/services/geminiImage.ts";
 
 test("Gemini elevation request returns generated image with its actual MIME type", async () => {
@@ -39,5 +42,31 @@ test("Gemini quota errors fail explicitly without a fabricated image", async () 
   } finally {
     globalThis.fetch = oldFetch;
     delete process.env.GEMINI_API_KEY;
+  }
+});
+
+test("uploaded plot image is sent as image input with its MIME type", async () => {
+  process.env.GEMINI_API_KEY = "test-key-not-a-real-secret";
+  const oldFetch = globalThis.fetch;
+  const dir = await mkdtemp(join(tmpdir(), "gemini-image-test-"));
+  const path = join(dir, "plot.webp");
+  await writeFile(path, Buffer.from("test image bytes"));
+  try {
+    globalThis.fetch = async (_url, options) => {
+      const parts = JSON.parse(options.body).contents[0].parts;
+      assert.equal(parts[1].inlineData.mimeType, "image/webp");
+      assert.equal(Buffer.from(parts[1].inlineData.data, "base64").toString(), "test image bytes");
+      return new Response(JSON.stringify({
+        candidates: [{ content: { parts: [
+          { inlineData: { mimeType: "image/png", data: Buffer.from("result").toString("base64") } },
+        ] } }],
+      }), { status: 200 });
+    };
+    const image = await generateGeminiImage("Use this plot", { path, mimeType: "image/webp" });
+    assert.equal(image.mimeType, "image/png");
+  } finally {
+    globalThis.fetch = oldFetch;
+    delete process.env.GEMINI_API_KEY;
+    await rm(dir, { recursive: true, force: true });
   }
 });

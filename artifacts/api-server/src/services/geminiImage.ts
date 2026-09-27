@@ -54,7 +54,7 @@ export async function generateGeminiImage(
 
   if (!response.ok) {
     if (response.status === 429) {
-      throw new GeminiImageError(429, "Gemini image quota or rate limit reached. Check your Gemini API billing and retry later.");
+      throw new GeminiImageError(429, "Gemini image quota is unavailable or rate-limited. This image model requires a paid Gemini API tier; check billing and quota for the key's Google AI Studio project, then retry.");
     }
     if (response.status === 401 || response.status === 403) {
       throw new GeminiImageError(response.status, "The Gemini API key cannot access image generation. Check its permissions and billing.");

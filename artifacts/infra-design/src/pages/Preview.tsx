@@ -186,7 +186,7 @@ function AIArchitectReport({
         </div>
         <div>
           <h3 className="font-bold text-gray-800 text-lg">ArchAI is analyzing your plot</h3>
-          <p className="text-gray-500 text-sm mt-1">Cross-referencing soil data, climate zone, and millions of Indian home blueprints…</p>
+          <p className="text-gray-500 text-sm mt-1">Preparing a conceptual report from your inputs. Soil, by-laws and engineering remain unverified.</p>
         </div>
         <div className="w-full max-w-xs space-y-3 mt-2">
           {[
@@ -227,7 +227,7 @@ function AIArchitectReport({
         </div>
         <div className="ml-auto flex items-center gap-1.5 bg-green-50 text-green-700 text-[10px] font-semibold px-2.5 py-1 rounded-full border border-green-200">
           <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
-          PhD-level Analysis
+          AI Concept · Verify On Site
         </div>
       </div>
 
@@ -444,7 +444,7 @@ function AIArchitectReport({
             >
               <div className="flex items-center gap-2">
                 <BadgeCheck className="w-4 h-4 text-emerald-700" />
-                <span className="text-xs font-bold text-emerald-700 uppercase tracking-wider">NBC 2016 Code Compliance</span>
+                <span className="text-xs font-bold text-emerald-700 uppercase tracking-wider">Local Code Checks · Not Verified</span>
               </div>
               {expandedSection === "compliance" ? <ChevronUp className="w-4 h-4 text-emerald-500" /> : <ChevronDown className="w-4 h-4 text-emerald-500" />}
             </button>
@@ -645,7 +645,12 @@ export default function Preview() {
     // Keep these mapped to assets that are actually shipped with the app.
     // The old Kerala/South/North-East paths referenced files that were never
     // added to public/images, which left the render canvas blank.
-    kerala_traditional:   `${import.meta.env.BASE_URL}images/home-traditional.png`,
+    kerala_traditional:   `${import.meta.env.BASE_URL}images/style-kerala-traditional.jpg`,
+    tamil_traditional:    `${import.meta.env.BASE_URL}images/style-tamil-traditional.jpg`,
+    south_indian_courtyard: `${import.meta.env.BASE_URL}images/style-south-courtyard.jpg`,
+    karnataka_traditional: `${import.meta.env.BASE_URL}images/style-karnataka-traditional.jpg`,
+    andhra_telangana_traditional: `${import.meta.env.BASE_URL}images/style-andhra-telangana-traditional.jpg`,
+    contemporary_south_indian: `${import.meta.env.BASE_URL}images/style-contemporary-south-indian.jpg`,
     south_dravidian:      `${import.meta.env.BASE_URL}images/home-chettinad-mansion.png`,
     northeast_tribal:     `${import.meta.env.BASE_URL}images/home-himachali-wood.png`,
     // New 6 Indian regional styles
@@ -767,7 +772,7 @@ export default function Preview() {
         <div className="flex items-center gap-3">
           <div className="bg-gray-100 p-1 rounded-lg flex items-center text-sm font-medium mr-2">
             <button onClick={() => setViewMode("render")} className={`px-3 py-1.5 rounded-md transition-all ${viewMode === "render" ? "bg-white shadow-sm text-primary" : "text-muted-foreground hover:text-foreground"}`}>
-              AI Render
+              Style Reference
             </button>
             <button onClick={() => setViewMode("elevation")} className={`px-3 py-1.5 rounded-md transition-all ${viewMode === "elevation" ? "bg-white shadow-sm text-primary" : "text-muted-foreground hover:text-foreground"}`}>
               Front Elevations
@@ -780,8 +785,19 @@ export default function Preview() {
             </button>
           </div>
 
-          <button className="hidden sm:flex items-center gap-2 px-4 py-2 bg-secondary text-secondary-foreground rounded-lg font-medium hover:bg-secondary/80 transition-colors">
-            <Share2 className="w-4 h-4" /> Share
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(window.location.href);
+                window.alert("Project link copied. It works while this server keeps the uploaded project; it is not a permanent saved project.");
+              } catch {
+                window.alert(`Copy this temporary project link: ${window.location.href}`);
+              }
+            }}
+            className="hidden sm:flex items-center gap-2 px-4 py-2 bg-secondary text-secondary-foreground rounded-lg font-medium hover:bg-secondary/80 transition-colors"
+          >
+            <Share2 className="w-4 h-4" /> Copy link
           </button>
           <button
             onClick={handleExportCAD}
@@ -868,46 +884,30 @@ export default function Preview() {
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-sm text-stone-800">{soilData.label}</span>
                         <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${soilData.type === "black_cotton" ? "bg-red-200 text-red-800" : "bg-stone-200 text-stone-700"}`}>
-                          {soilData.type === "rocky" ? "✓ Excellent" : soilData.type === "loamy" ? "✓ Good" : soilData.type === "black_cotton" ? "⚠ Critical" : "Needs attention"}
+                          User-selected · untested
                         </span>
                       </div>
-                      <p className="text-xs text-stone-700 leading-relaxed">{soilData.description}</p>
+                      <p className="text-xs text-stone-700 leading-relaxed">This soil label is not a geotechnical report. Test bearing, groundwater, settlement and seasonal movement before choosing a foundation.</p>
 
                       <div className="grid grid-cols-2 gap-2 text-xs">
                         <div className="bg-white rounded-xl p-2.5 border border-stone-200">
                           <p className="text-stone-500 font-medium mb-0.5">Bearing Capacity</p>
-                          <p className="font-bold text-stone-800">{soilData.bearing}</p>
+                          <p className="font-bold text-stone-800">Not measured</p>
                         </div>
                         <div className="bg-white rounded-xl p-2.5 border border-stone-200">
                           <p className="text-stone-500 font-medium mb-0.5">Foundation Depth</p>
-                          <p className="font-bold text-stone-800">{soilData.depth}</p>
+                          <p className="font-bold text-stone-800">Not determined</p>
                         </div>
                       </div>
 
                       <div className="bg-white rounded-xl p-3 border border-stone-200">
                         <p className="text-xs text-stone-500 font-medium mb-1 flex items-center gap-1">
-                          <HardHat className="w-3 h-3" /> Recommended Foundation
+                          <HardHat className="w-3 h-3" /> Foundation Design
                         </p>
-                        <p className="text-sm font-bold text-stone-800">{soilData.foundation}</p>
+                        <p className="text-sm font-bold text-stone-800">Requires site investigation and checked structural design</p>
                       </div>
 
-                      {soilData.warnings.length > 0 && (
-                        <div className="space-y-1.5">
-                          {soilData.warnings.map((w, i) => (
-                            <div key={i} className={`flex items-start gap-2 text-xs ${soilData.type === "black_cotton" ? "text-red-800" : "text-amber-800"}`}>
-                              <TriangleAlert className="w-3 h-3 shrink-0 mt-0.5" />
-                              <span className="leading-snug">{w}</span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      <div className="bg-white rounded-xl p-2.5 border border-stone-200 flex items-center justify-between text-xs">
-                        <span className="text-stone-500 font-medium">Cost Impact</span>
-                        <span className={`font-bold ${soilData.costImpact.startsWith("+") ? "text-orange-600" : soilData.costImpact.startsWith("-") ? "text-green-600" : "text-stone-700"}`}>
-                          {soilData.costImpact}
-                        </span>
-                      </div>
+                      <p className="text-xs text-stone-600">Foundation cost cannot be estimated reliably from a soil label alone.</p>
                     </div>
                   </div>
                 )}
@@ -1093,7 +1093,7 @@ export default function Preview() {
               <div className="relative flex-1 min-w-0">
                 <img
                   src={STYLE_IMAGES[template.style] ?? STYLE_IMAGES["modern"]}
-                  alt={`${template.name} AI render`}
+                  alt={`${template.name} illustrative architectural style reference, not a render of this plot`}
                   className="w-full h-full object-cover"
                   onError={(event) => {
                     const fallback = STYLE_IMAGES["modern"];
@@ -1106,7 +1106,7 @@ export default function Preview() {
 
                 <div className="absolute top-5 left-5 bg-black/40 backdrop-blur-md text-white text-xs px-3 py-1.5 rounded-full flex items-center gap-2 border border-white/10">
                   <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
-                  AI Render Complete
+                   Illustrative Style Reference
                 </div>
 
                 <div className="absolute top-5 right-5 flex flex-col gap-2">
@@ -1126,7 +1126,7 @@ export default function Preview() {
                 </div>
 
                 <div className="absolute bottom-0 left-0 right-0 p-6">
-                  <p className="text-xs font-bold text-white/50 uppercase tracking-widest mb-1">AI Generated Design</p>
+                   <p className="text-xs font-bold text-white/50 uppercase tracking-widest mb-1">Conceptual Layout · Reference Image</p>
                   <h2 className="text-2xl font-bold text-white mb-1">{template.name}</h2>
                   <p className="text-white/60 text-xs leading-relaxed mb-4 line-clamp-2">{template.description}</p>
                   <div className="flex gap-2 flex-wrap">

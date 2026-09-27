@@ -9,10 +9,10 @@
 /**
  * User subscription tier
  */
-export type UploadPlotBodyTier =
-  (typeof UploadPlotBodyTier)[keyof typeof UploadPlotBodyTier];
+export type PlotUploadInputTier =
+  (typeof PlotUploadInputTier)[keyof typeof PlotUploadInputTier];
 
-export const UploadPlotBodyTier = {
+export const PlotUploadInputTier = {
   free: "free",
   basic: "basic",
   premium: "premium",

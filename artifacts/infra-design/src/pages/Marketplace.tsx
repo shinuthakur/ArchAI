@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { motion } from "framer-motion";
 import { ShoppingCart, Search, Heart, Star, ArrowRight, Eye, ChevronRight, ChevronDown, Layers2, Sofa, Factory, Palette, Wrench, FileText, Info, Headphones, User } from "lucide-react";
@@ -72,16 +72,36 @@ export default function Marketplace() {
   const { addItem } = useCart();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
+  const [wishlistedProductIds, setWishlistedProductIds] = useState<Set<string>>(() => new Set());
+  const [showWishlist, setShowWishlist] = useState(false);
   const [menuTab, setMenuTab] = useState<'services' | 'blogs' | 'about' | 'support' | 'account'>('services');
   const [expandedService, setExpandedService] = useState<number | null>(null);
+  const productsRef = useRef<HTMLElement>(null);
+  const menuRef = useRef<HTMLElement>(null);
 
   const categories = ["all", "Furniture", "Tiles", "Lighting", "Décor"];
 
   const filteredProducts = FEATURED_PRODUCTS.filter(
     (p) =>
+      (!showWishlist || wishlistedProductIds.has(p.id)) &&
       (selectedCategory === "all" || p.category === selectedCategory) &&
       p.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  const scrollToProducts = () => productsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const scrollToSupport = () => {
+    setMenuTab("support");
+    menuRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const toggleWishlist = (productId: string) => {
+    setWishlistedProductIds((current) => {
+      const next = new Set(current);
+      if (next.has(productId)) next.delete(productId);
+      else next.add(productId);
+      return next;
+    });
+  };
 
   const addToCart = (product: Product) => {
     addItem({
@@ -104,7 +124,15 @@ export default function Marketplace() {
             <h1 className="text-4xl md:text-5xl font-bold mb-2">ArchAI Marketplace</h1>
             <p className="text-muted-foreground mb-8">Premium materials, furniture & décor for your dream home</p>
 
-            <div className="flex gap-4 max-w-md">
+            <form
+              className="flex gap-4 max-w-md"
+              onSubmit={(event) => {
+                event.preventDefault();
+                setShowWishlist(false);
+                scrollToProducts();
+              }}
+              role="search"
+            >
               <div className="flex-1 relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
                 <input
@@ -112,13 +140,15 @@ export default function Marketplace() {
                   placeholder="Search furniture, tiles, lighting..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  aria-label="Search marketplace products"
+                  data-testid="input-marketplace-search"
                   className="w-full pl-10 pr-4 py-3 bg-card border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
-              <button className="px-6 py-3 bg-primary text-white rounded-xl font-medium hover:bg-primary/90 transition-colors">
+              <button type="submit" data-testid="button-search-marketplace" className="px-6 py-3 bg-primary text-white rounded-xl font-medium hover:bg-primary/90 transition-colors">
                 Search
               </button>
-            </div>
+            </form>
           </div>
         </section>
 
@@ -163,17 +193,22 @@ export default function Marketplace() {
         </section>
 
         {/* Featured Products */}
-        <section className="px-6 py-16">
+        <section ref={productsRef} id="featured-products" className="px-6 py-16 scroll-mt-24">
           <div className="max-w-7xl mx-auto">
             <div className="flex items-center justify-between mb-8">
               <h2 className="text-3xl font-bold">Featured Products</h2>
-              <div className="flex gap-2">
+              <div className="flex gap-2 flex-wrap justify-end">
                 {categories.map((cat) => (
                   <button
                     key={cat}
-                    onClick={() => setSelectedCategory(cat)}
+                    onClick={() => {
+                      setSelectedCategory(cat);
+                      setShowWishlist(false);
+                    }}
+                    aria-pressed={!showWishlist && selectedCategory === cat}
+                    data-testid={`button-category-${cat.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
                     className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
-                      selectedCategory === cat
+                      !showWishlist && selectedCategory === cat
                         ? "bg-primary text-white"
                         : "bg-card border border-border text-muted-foreground hover:border-primary"
                     }`}
@@ -181,6 +216,21 @@ export default function Marketplace() {
                     {cat}
                   </button>
                 ))}
+                <button
+                  onClick={() => {
+                    setSelectedCategory("all");
+                    setShowWishlist((shown) => !shown);
+                  }}
+                  aria-pressed={showWishlist}
+                  data-testid="button-wishlist-filter"
+                  className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
+                    showWishlist
+                      ? "bg-primary text-white"
+                      : "bg-card border border-border text-muted-foreground hover:border-primary"
+                  }`}
+                >
+                  Saved ({wishlistedProductIds.size})
+                </button>
               </div>
             </div>
 
@@ -201,8 +251,15 @@ export default function Marketplace() {
                         alt={product.name}
                         className="w-full h-full object-cover hover:scale-110 transition-transform duration-300"
                       />
-                      <button className="absolute top-3 right-3 p-2 bg-white/10 hover:bg-white/20 rounded-full backdrop-blur-md transition-all">
-                        <Heart className="w-5 h-5 text-white" />
+                      <button
+                        type="button"
+                        onClick={() => toggleWishlist(product.id)}
+                        aria-label={`${wishlistedProductIds.has(product.id) ? "Remove from" : "Add to"} wishlist: ${product.name}`}
+                        aria-pressed={wishlistedProductIds.has(product.id)}
+                        data-testid={`button-wishlist-${product.id}`}
+                        className="absolute top-3 right-3 p-2 bg-white/10 hover:bg-white/20 rounded-full backdrop-blur-md transition-all"
+                      >
+                        <Heart className={`w-5 h-5 ${wishlistedProductIds.has(product.id) ? "fill-red-500 text-red-500" : "text-white"}`} />
                       </button>
                       {!product.inStock && (
                         <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
@@ -263,7 +320,7 @@ export default function Marketplace() {
         </section>
 
         {/* Menu Section */}
-        <section className="px-6 py-16 border-b border-border bg-gray-50/50">
+        <section ref={menuRef} className="px-6 py-16 border-b border-border bg-gray-50/50 scroll-mt-24">
           <div className="max-w-3xl mx-auto">
             {/* Header */}
             <div className="flex items-center gap-3 mb-6">
@@ -320,14 +377,10 @@ export default function Marketplace() {
                       </button>
                       {expandedService === i && (
                         <div className="border-t border-border px-5 pb-3">
-                          {service.subcategories.map((sub, j) => (
-                            <button
-                              key={j}
-                              className="w-full flex items-center justify-between py-3 text-sm text-muted-foreground hover:text-primary transition-colors border-b border-gray-50 last:border-0"
-                            >
-                              <span>{sub}</span>
-                              <ChevronRight className="w-4 h-4 opacity-50" />
-                            </button>
+                          {service.subcategories.map((sub) => (
+                            <p key={sub} className="py-3 text-sm text-muted-foreground border-b border-gray-50 last:border-0">
+                              {sub}
+                            </p>
                           ))}
                         </div>
                       )}
@@ -346,7 +399,7 @@ export default function Marketplace() {
                   { title: "Marble vs Vitrified Tiles: A Cost Comparison", date: "Mar 15, 2026", tag: "Materials" },
                   { title: "Building a Home in ₹40L? Here's How", date: "Mar 10, 2026", tag: "Budget" },
                 ].map((post, i) => (
-                  <div key={i} className="bg-white border border-border rounded-2xl p-5 flex items-start justify-between hover:shadow-md transition-shadow cursor-pointer">
+                  <div key={i} className="bg-white border border-border rounded-2xl p-5 flex items-start justify-between">
                     <div>
                       <span className="text-xs font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full">{post.tag}</span>
                       <h4 className="font-semibold text-foreground mt-2 mb-1">{post.title}</h4>
@@ -382,27 +435,11 @@ export default function Marketplace() {
 
             {/* Support Tab */}
             {menuTab === 'support' && (
-              <div className="space-y-3">
-                {[
-                  { q: "How do I track my order?", a: "Go to My Account → Orders to see real-time tracking for all your purchases." },
-                  { q: "What is the return policy?", a: "We offer a 7-day hassle-free return on most products. Items must be unused and in original packaging." },
-                  { q: "How do I contact a vendor?", a: "Click any product → View Vendor → Send Message. Vendors respond within 24 hours." },
-                  { q: "Is installation included?", a: "Installation is available as an add-on for furniture and tiles. Select it at checkout." },
-                ].map((faq, i) => (
-                  <div key={i} className="bg-white border border-border rounded-2xl p-5">
-                    <h4 className="font-semibold text-foreground text-sm mb-1.5">{faq.q}</h4>
-                    <p className="text-sm text-muted-foreground leading-relaxed">{faq.a}</p>
-                  </div>
-                ))}
-                <div className="bg-primary/5 border border-primary/20 rounded-2xl p-5 flex items-center justify-between">
-                  <div>
-                    <p className="font-semibold text-foreground text-sm">Still need help?</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">Call us: +91-1800-123-4567 · Mon–Fri 10AM–6PM</p>
-                  </div>
-                  <button className="px-4 py-2 bg-primary text-white rounded-xl text-sm font-semibold hover:bg-primary/90 transition-colors">
-                    Contact
-                  </button>
-                </div>
+              <div className="bg-white border border-border rounded-2xl p-5">
+                <p className="font-semibold text-foreground text-sm mb-1.5">Support information</p>
+                <p className="text-sm text-muted-foreground leading-relaxed">
+                  Order tracking, return policies, and contact options are not available in this marketplace yet.
+                </p>
               </div>
             )}
 
@@ -416,8 +453,21 @@ export default function Marketplace() {
                   { icon: <Star className="w-5 h-5 text-yellow-500" />, label: "My Reviews", desc: "Reviews you've written for products" },
                   { icon: <Headphones className="w-5 h-5 text-green-500" />, label: "Help & Support", desc: "Get help with orders or account" },
                 ].map((item, i) => (
-                  <Link key={i} href="/login">
-                    <div className="bg-white border border-border rounded-2xl px-5 py-4 flex items-center justify-between hover:shadow-md transition-shadow cursor-pointer">
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => {
+                      if (item.label === "Saved Items") {
+                        setShowWishlist(true);
+                        setSelectedCategory("all");
+                        scrollToProducts();
+                      } else {
+                        setLocation("/login");
+                      }
+                    }}
+                    data-testid={`button-account-${item.label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`}
+                    className="w-full text-left bg-white border border-border rounded-2xl px-5 py-4 flex items-center justify-between hover:shadow-md transition-shadow"
+                  >
                       <div className="flex items-center gap-4">
                         <div className="w-10 h-10 rounded-xl bg-gray-100 flex items-center justify-center">
                           {item.icon}
@@ -428,8 +478,7 @@ export default function Marketplace() {
                         </div>
                       </div>
                       <ChevronRight className="w-5 h-5 text-muted-foreground" />
-                    </div>
-                  </Link>
+                  </button>
                 ))}
               </div>
             )}
@@ -441,7 +490,16 @@ export default function Marketplace() {
           <div className="max-w-7xl mx-auto text-center">
             <h2 className="text-4xl font-bold text-foreground mb-4">UP TO 50% OFF</h2>
             <p className="text-muted-foreground mb-8 max-w-2xl mx-auto">Limited time offer on selected products. Upgrade your home with premium materials at unbeatable prices.</p>
-            <button className="px-8 py-4 bg-gradient-to-r from-red-500 to-red-600 text-white rounded-xl font-bold hover:shadow-xl hover:shadow-red-500/30 transition-all active:scale-95">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedCategory("all");
+                setShowWishlist(false);
+                scrollToProducts();
+              }}
+              data-testid="button-shop-now"
+              className="px-8 py-4 bg-gradient-to-r from-red-500 to-red-600 text-white rounded-xl font-bold hover:shadow-xl hover:shadow-red-500/30 transition-all active:scale-95"
+            >
               Shop Now
             </button>
           </div>
@@ -458,7 +516,7 @@ export default function Marketplace() {
                   initial={{ opacity: 0 }}
                   whileInView={{ opacity: 1 }}
                   viewport={{ once: true }}
-                  className="flex flex-col items-center justify-center p-8 bg-card rounded-2xl border border-border hover:border-primary transition-colors cursor-pointer"
+                  className="flex flex-col items-center justify-center p-8 bg-card rounded-2xl border border-border"
                 >
                   <div className="text-6xl mb-4">{brand.logo}</div>
                   <p className="text-lg font-semibold text-foreground">{brand.name}</p>
@@ -472,31 +530,9 @@ export default function Marketplace() {
         <section className="px-6 py-16">
           <div className="max-w-2xl mx-auto">
             <h2 className="text-3xl font-bold text-center mb-4">Get In Touch</h2>
-            <p className="text-center text-muted-foreground mb-8">Subscribe to our newsletter for exclusive deals and home inspiration.</p>
-
-            <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); alert("✅ Thanks for subscribing!"); }}>
-              <input
-                type="text"
-                placeholder="Your Name"
-                className="w-full px-4 py-3 bg-card border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-              <input
-                type="tel"
-                placeholder="Phone Number"
-                className="w-full px-4 py-3 bg-card border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-              <input
-                type="email"
-                placeholder="Email Address"
-                className="w-full px-4 py-3 bg-card border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary"
-              />
-              <button
-                type="submit"
-                className="w-full px-6 py-3 bg-gradient-to-r from-primary to-accent text-white rounded-xl font-bold hover:shadow-lg hover:shadow-primary/30 transition-all active:scale-95"
-              >
-                Subscribe
-              </button>
-            </form>
+            <p className="text-center text-muted-foreground">
+              Newsletter subscriptions and support contact details are not available yet.
+            </p>
           </div>
         </section>
 
@@ -507,46 +543,43 @@ export default function Marketplace() {
               <div>
                 <h4 className="font-bold mb-4">Categories</h4>
                 <ul className="space-y-2 text-white/70 text-sm">
-                  <li><button className="hover:text-white transition-colors">Living Room</button></li>
-                  <li><button className="hover:text-white transition-colors">Bedroom</button></li>
-                  <li><button className="hover:text-white transition-colors">Kitchen</button></li>
-                  <li><button className="hover:text-white transition-colors">Lighting</button></li>
+                  <li><Link href="/room-ideas?type=living_room" className="hover:text-white transition-colors">Living Room</Link></li>
+                  <li><Link href="/room-ideas?type=bedroom" className="hover:text-white transition-colors">Bedroom</Link></li>
+                  <li><Link href="/room-ideas?type=kitchen" className="hover:text-white transition-colors">Kitchen</Link></li>
+                  <li><button type="button" onClick={() => { setSelectedCategory("Lighting"); setShowWishlist(false); scrollToProducts(); }} className="hover:text-white transition-colors">Lighting</button></li>
                 </ul>
               </div>
               <div>
                 <h4 className="font-bold mb-4">Services</h4>
                 <ul className="space-y-2 text-white/70 text-sm">
-                  <li><button className="hover:text-white transition-colors">Free Delivery</button></li>
-                  <li><button className="hover:text-white transition-colors">Installation</button></li>
-                  <li><button className="hover:text-white transition-colors">Warranty</button></li>
-                  <li><button className="hover:text-white transition-colors">Returns</button></li>
+                  <li><span>Free Delivery</span></li>
+                  <li><span>Installation</span></li>
+                  <li><span>Warranty</span></li>
+                  <li><span>Returns</span></li>
                 </ul>
               </div>
               <div>
                 <h4 className="font-bold mb-4">Help</h4>
                 <ul className="space-y-2 text-white/70 text-sm">
-                  <li><button className="hover:text-white transition-colors">FAQ</button></li>
-                  <li><button className="hover:text-white transition-colors">Track Order</button></li>
-                  <li><button className="hover:text-white transition-colors">Contact Us</button></li>
-                  <li><button className="hover:text-white transition-colors">Bulk Orders</button></li>
+                  <li><button type="button" onClick={scrollToSupport} className="hover:text-white transition-colors">FAQ</button></li>
+                  <li><span>Track Order</span></li>
+                  <li><span>Contact Us</span></li>
+                  <li><span>Bulk Orders</span></li>
                 </ul>
               </div>
               <div>
                 <h4 className="font-bold mb-4">Contact</h4>
                 <ul className="space-y-2 text-white/70 text-sm">
-                  <li>support@archaimarketplace.com</li>
-                  <li>+91-1800-123-4567</li>
-                  <li>Bangalore, India</li>
-                  <li>Mon-Fri: 10AM-6PM IST</li>
+                  <li>Support contact details are not available yet.</li>
                 </ul>
               </div>
             </div>
             <div className="border-t border-white/10 pt-8 flex items-center justify-between">
               <p className="text-white/60 text-sm">© 2026 ArchAI Marketplace. All rights reserved.</p>
               <div className="flex gap-4">
-                <button className="text-white/60 hover:text-white transition-colors text-sm">Privacy</button>
-                <button className="text-white/60 hover:text-white transition-colors text-sm">Terms</button>
-                <button className="text-white/60 hover:text-white transition-colors text-sm">Cookies</button>
+                <span className="text-white/60 text-sm">Privacy</span>
+                <span className="text-white/60 text-sm">Terms</span>
+                <span className="text-white/60 text-sm">Cookies</span>
               </div>
             </div>
           </div>

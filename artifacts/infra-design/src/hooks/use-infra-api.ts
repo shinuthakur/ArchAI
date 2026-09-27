@@ -2,12 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { 
   getDesign,
   getTemplates,
-  type UploadPlotBody,
+  type PlotUploadInput,
   type GetTemplatesParams
 } from "@workspace/api-client-react";
 
 // Extended body type that includes geotechnical and geo fields
-export type ExtendedUploadBody = UploadPlotBody & {
+export type ExtendedUploadBody = PlotUploadInput & {
   projectName?: string;
   location?: string;
   district?: string;
@@ -27,7 +27,7 @@ export function useUploadPlotMutation() {
     mutationFn: async (data: ExtendedUploadBody) => {
       // Build FormData manually so extra geotechnical fields are included
       const formData = new FormData();
-      formData.append("image", data.image);
+      if (data.image) formData.append("image", data.image);
       if (data.projectName) formData.append("projectName", data.projectName);
       if (data.location) formData.append("location", data.location);
       if (data.district) formData.append("district", data.district);
@@ -48,7 +48,10 @@ export function useUploadPlotMutation() {
         method: "POST",
         body: formData,
       });
-      if (!response.ok) throw new Error("Upload failed");
+      if (!response.ok) {
+        const error = await response.json().catch(() => null) as { message?: string } | null;
+        throw new Error(error?.message || "Upload failed");
+      }
       return response.json() as Promise<{
         uploadId: string;
         message: string;

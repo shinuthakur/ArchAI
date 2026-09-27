@@ -1,6 +1,7 @@
 import { useState, useRef } from "react";
 import { Link } from "wouter";
 import { Upload, RotateCcw, ShoppingCart } from "lucide-react";
+import { useCart } from "@/contexts/CartContext";
 
 interface Product {
   id: string;
@@ -33,7 +34,9 @@ const SAMPLE_PRODUCTS: Product[] = [
 export default function TryInRoom() {
   const [roomImage, setRoomImage] = useState<string | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<Product>(SAMPLE_PRODUCTS[0]);
+  const [isProductPlaced, setIsProductPlaced] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { addItem } = useCart();
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -41,6 +44,7 @@ export default function TryInRoom() {
       const reader = new FileReader();
       reader.onload = (event) => {
         setRoomImage(event.target?.result as string);
+        setIsProductPlaced(false);
       };
       reader.readAsDataURL(file);
     }
@@ -48,6 +52,7 @@ export default function TryInRoom() {
 
   const handleReset = () => {
     setRoomImage(null);
+    setIsProductPlaced(false);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -100,7 +105,16 @@ export default function TryInRoom() {
                 {/* Room Preview */}
                 <div className="relative bg-gray-100 rounded-2xl overflow-hidden h-96 flex items-center justify-center">
                   {roomImage ? (
-                    <img src={roomImage} alt="Your room" className="w-full h-full object-cover" />
+                    <>
+                      <img src={roomImage} alt="Your room" className="w-full h-full object-cover" />
+                      {isProductPlaced && (
+                        <img
+                          src={selectedProduct.image}
+                          alt={`${selectedProduct.name} preview in your room`}
+                          className="absolute bottom-4 left-1/2 w-2/5 max-h-3/5 -translate-x-1/2 object-contain drop-shadow-xl"
+                        />
+                      )}
+                    </>
                   ) : (
                     <div className="text-center">
                       <p className="text-gray-500 font-medium">Upload a photo of your room to visualize the product</p>
@@ -114,8 +128,8 @@ export default function TryInRoom() {
                   <ol className="list-decimal list-inside space-y-1">
                     <li>Upload a clear photo of your room</li>
                     <li>Select the product you want to visualize</li>
-                    <li>Click "Place in Room" to see how it looks</li>
-                    <li>Adjust and add to cart if you like it</li>
+                    <li>Click "Place in Room" to overlay a product preview</li>
+                    <li>Add the selected product to your current cart if you like it</li>
                   </ol>
                 </div>
               </div>
@@ -140,9 +154,15 @@ export default function TryInRoom() {
                 <p className="text-2xl font-bold text-teal-500 mb-4">₹{selectedProduct.price.toLocaleString()}</p>
 
                 {/* Action Button */}
-                <button className="w-full px-4 py-3 bg-teal-500 hover:bg-teal-600 text-white rounded-xl font-semibold transition-colors mb-4">
-                  Place in Room
+                <button
+                  onClick={() => setIsProductPlaced(true)}
+                  disabled={!roomImage}
+                  className="w-full px-4 py-3 bg-teal-500 hover:bg-teal-600 disabled:bg-gray-300 disabled:cursor-not-allowed text-white rounded-xl font-semibold transition-colors mb-4"
+                  title={!roomImage ? "Upload a room photo before placing a product" : undefined}
+                >
+                  {isProductPlaced ? "Update Product Preview" : "Place in Room"}
                 </button>
+                {!roomImage && <p className="mb-4 text-xs text-gray-500">Upload a room photo to place a product preview.</p>}
 
                 {/* Similar Products */}
                 <div className="border-t border-gray-200 pt-4">
@@ -166,7 +186,18 @@ export default function TryInRoom() {
                 </div>
 
                 {/* Add to Cart */}
-                <button className="w-full mt-4 px-4 py-3 border-2 border-teal-500 text-teal-500 hover:bg-teal-50 rounded-xl font-semibold transition-colors flex items-center justify-center gap-2">
+                <button
+                  onClick={() =>
+                    addItem({
+                      id: selectedProduct.id,
+                      name: selectedProduct.name,
+                      price: selectedProduct.price,
+                      category: "Furniture",
+                      image: selectedProduct.image,
+                    })
+                  }
+                  className="w-full mt-4 px-4 py-3 border-2 border-teal-500 text-teal-500 hover:bg-teal-50 rounded-xl font-semibold transition-colors flex items-center justify-center gap-2"
+                >
                   <ShoppingCart className="w-5 h-5" />
                   Add to Cart
                 </button>

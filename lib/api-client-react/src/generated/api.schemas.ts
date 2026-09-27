@@ -5,6 +5,73 @@
  * Smart Infrastructure Design Tool API
  * OpenAPI spec version: 0.1.0
  */
+/**
+ * Preferred design style
+ */
+export type PlotUploadInputPlotStyle =
+  (typeof PlotUploadInputPlotStyle)[keyof typeof PlotUploadInputPlotStyle];
+
+export const PlotUploadInputPlotStyle = {
+  modern: "modern",
+  modern_minimalist: "modern_minimalist",
+  traditional_indian: "traditional_indian",
+  traditional_haveli: "traditional_haveli",
+  compact_urban: "compact_urban",
+  luxury_villa: "luxury_villa",
+  kerala_traditional: "kerala_traditional",
+  tamil_traditional: "tamil_traditional",
+  chettinad_mansion: "chettinad_mansion",
+  south_indian_courtyard: "south_indian_courtyard",
+  karnataka_traditional: "karnataka_traditional",
+  andhra_telangana_traditional: "andhra_telangana_traditional",
+  contemporary_south_indian: "contemporary_south_indian",
+  south_dravidian: "south_dravidian",
+  northeast_tribal: "northeast_tribal",
+  rajasthani_haveli: "rajasthani_haveli",
+  marathi_wada: "marathi_wada",
+  goan_colonial: "goan_colonial",
+  bengali_traditional: "bengali_traditional",
+  himachali_wood: "himachali_wood",
+} as const;
+
+/**
+ * User subscription tier
+ */
+export type PlotUploadInputTier =
+  (typeof PlotUploadInputTier)[keyof typeof PlotUploadInputTier];
+
+export const PlotUploadInputTier = {
+  free: "free",
+  basic: "basic",
+  premium: "premium",
+} as const;
+
+export interface PlotUploadInput {
+  image?: Blob;
+  /** Human-readable family project name */
+  projectName?: string;
+  /** City */
+  location?: string;
+  /** Administrative district containing the plot */
+  district?: string;
+  /** Municipality or development authority */
+  localAuthority?: string;
+  /**
+   * Width of plot in feet
+   * @exclusiveMinimum 0
+   */
+  plotWidth?: number;
+  /**
+   * Length of plot in feet
+   * @exclusiveMinimum 0
+   */
+  plotLength?: number;
+  /** Preferred design style */
+  plotStyle?: PlotUploadInputPlotStyle;
+  /** User subscription tier */
+  tier?: PlotUploadInputTier;
+}
+
 export interface HealthStatus {
   status: string;
 }
@@ -88,50 +155,6 @@ export interface ErrorResponse {
   error: string;
   message: string;
 }
-
-/**
- * Preferred design style
- */
-export type UploadPlotBodyPlotStyle =
-  (typeof UploadPlotBodyPlotStyle)[keyof typeof UploadPlotBodyPlotStyle];
-
-export const UploadPlotBodyPlotStyle = {
-  modern: "modern",
-  traditional_indian: "traditional_indian",
-  compact_urban: "compact_urban",
-} as const;
-
-/**
- * User subscription tier
- */
-export type UploadPlotBodyTier =
-  (typeof UploadPlotBodyTier)[keyof typeof UploadPlotBodyTier];
-
-export const UploadPlotBodyTier = {
-  free: "free",
-  basic: "basic",
-  premium: "premium",
-} as const;
-
-export type UploadPlotBody = {
-  image: Blob;
-  /** Human-readable family project name */
-  projectName?: string;
-  /** City, town, or village where the plot is located */
-  location?: string;
-  /** Administrative district containing the plot */
-  district?: string;
-  /** Municipality, corporation, development authority, town panchayat, or gram panchayat */
-  localAuthority?: string;
-  /** Width of plot in feet */
-  plotWidth?: number;
-  /** Length of plot in feet */
-  plotLength?: number;
-  /** Preferred design style */
-  plotStyle?: UploadPlotBodyPlotStyle;
-  /** User subscription tier */
-  tier?: UploadPlotBodyTier;
-};
 
 export type GetTemplatesParams = {
   style?: GetTemplatesStyle;

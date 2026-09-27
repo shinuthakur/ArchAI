@@ -39,38 +39,7 @@ paths:
         content:
           multipart/form-data:
             schema:
-              type: object
-              properties:
-                image:
-                  type: string
-                  format: binary
-                projectName:
-                  type: string
-                  description: Human-readable family project name
-                location:
-                  type: string
-                  description: City, town, or village where the plot is located
-                district:
-                  type: string
-                  description: Administrative district containing the plot
-                localAuthority:
-                  type: string
-                  description: Municipality, corporation, development authority, town panchayat, or gram panchayat
-                plotWidth:
-                  type: number
-                  description: Width of plot in feet
-                plotLength:
-                  type: number
-                  description: Length of plot in feet
-                plotStyle:
-                  type: string
-                  enum: [modern, traditional_indian, compact_urban]
-                  description: Preferred design style
-                tier:
-                  type: string
-                  enum: [free, basic, premium]
-                  description: User subscription tier
-              required: [image]
+              $ref: "#/components/schemas/PlotUploadInput"
       responses:
         "200":
           description: Plot uploaded successfully
@@ -138,6 +107,24 @@ paths:
 
 components:
   schemas:
+    PlotUploadInput:
+      type: object
+      properties:
+        image: { type: string, format: binary }
+        projectName: { type: string, description: Human-readable family project name }
+        location: { type: string, description: City, town, or village where the plot is located }
+        district: { type: string, description: Administrative district containing the plot }
+        localAuthority: { type: string, description: Municipality or development authority }
+        plotWidth: { type: number, exclusiveMinimum: 0, description: Width of plot in feet }
+        plotLength: { type: number, exclusiveMinimum: 0, description: Length of plot in feet }
+        plotStyle:
+          type: string
+          enum: [modern, modern_minimalist, traditional_indian, traditional_haveli, compact_urban, luxury_villa, kerala_traditional, tamil_traditional, chettinad_mansion, south_indian_courtyard, karnataka_traditional, andhra_telangana_traditional, contemporary_south_indian, south_dravidian, northeast_tribal, rajasthani_haveli, marathi_wada, goan_colonial, bengali_traditional, himachali_wood]
+          description: Preferred design style
+        tier:
+          type: string
+          enum: [free, basic, premium]
+          description: User subscription tier
     HealthStatus:
       type: object
       properties:

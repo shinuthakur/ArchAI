@@ -35,7 +35,7 @@ interface PlotScan {
 import { motion } from "framer-motion";
 import { Navbar } from "@/components/layout/Navbar";
 import { useUploadPlotMutation } from "@/hooks/use-infra-api";
-import type { UploadPlotBodyTier, UploadPlotBodyPlotStyle } from "@workspace/api-client-react";
+import type { PlotUploadInputTier, PlotUploadInputPlotStyle } from "@workspace/api-client-react";
 import { PlotWireframe } from "@/components/viewer/PlotWireframe";
 
 const INDIA_STATE_DATA = [
@@ -72,15 +72,15 @@ const INDIA_STATE_DATA = [
 ];
 
 const SOIL_TYPES = [
-  { value: "loamy",        label: "Loamy Soil",                 sub: "Ideal for construction",           color: "bg-amber-700" },
-  { value: "clay",         label: "Clay Soil",                  sub: "Raft / pile foundation needed",    color: "bg-orange-500" },
-  { value: "sandy",        label: "Sandy Soil",                 sub: "Deeper embedment required",        color: "bg-yellow-400" },
-  { value: "rocky",        label: "Rocky / Hard Rock",          sub: "Shallow footing — excellent",      color: "bg-gray-500" },
-  { value: "black_cotton", label: "Black Cotton (Regur)",        sub: "Under-reamed piles mandatory",     color: "bg-gray-900" },
+  { value: "loamy",        label: "Loamy Soil",                 sub: "Site test required",               color: "bg-amber-700" },
+  { value: "clay",         label: "Clay Soil",                  sub: "Foundation depends on testing",   color: "bg-orange-500" },
+  { value: "sandy",        label: "Sandy Soil",                 sub: "Check bearing and groundwater",   color: "bg-yellow-400" },
+  { value: "rocky",        label: "Rocky / Hard Rock",          sub: "Confirm rock quality on site",    color: "bg-gray-500" },
+  { value: "black_cotton", label: "Black Cotton (Regur)",        sub: "Check shrink–swell before design",color: "bg-gray-900" },
   { value: "red_laterite", label: "Red / Laterite",             sub: "South & coastal India",            color: "bg-red-600" },
-  { value: "alluvial",     label: "Alluvial / Delta Soil",      sub: "River plains, raft foundation",    color: "bg-teal-600" },
-  { value: "silty",        label: "Silty Soil",                 sub: "Ground stabilization needed",      color: "bg-stone-500" },
-  { value: "gravelly",     label: "Gravelly Soil",              sub: "Excellent drainage & bearing",     color: "bg-slate-400" },
+  { value: "alluvial",     label: "Alluvial / Delta Soil",      sub: "Check flood and groundwater",     color: "bg-teal-600" },
+  { value: "silty",        label: "Silty Soil",                 sub: "Settlement check needed",         color: "bg-stone-500" },
+  { value: "gravelly",     label: "Gravelly Soil",              sub: "Confirm layer and bearing",       color: "bg-slate-400" },
   { value: "murrum",       label: "Murrum (Decomposed Rock)",    sub: "Common across Deccan plateau",     color: "bg-lime-700" },
 ];
 
@@ -132,7 +132,7 @@ function guessStateFromCoords(lat: number, lng: number): string {
 export default function Upload() {
   const [, setLocation] = useLocation();
   const search = useSearch();
-  const queryStyle = new URLSearchParams(search).get("style") as UploadPlotBodyPlotStyle | null;
+  const queryStyle = new URLSearchParams(search).get("style") as PlotUploadInputPlotStyle | null;
 
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -142,8 +142,8 @@ export default function Upload() {
 
   const [width,    setWidth]    = useState<string>("30");
   const [length,   setLength]   = useState<string>("40");
-  const [style,    setStyle]    = useState<UploadPlotBodyPlotStyle>(queryStyle || "modern");
-  const [tier,     setTier]     = useState<UploadPlotBodyTier>("basic");
+  const [style,    setStyle]    = useState<PlotUploadInputPlotStyle>(queryStyle || "modern");
+  const [tier,     setTier]     = useState<PlotUploadInputTier>("basic");
   const [projectName, setProjectName] = useState<string>("My Home Project");
   const [location, setLocationName] = useState<string>("");
   const [district, setDistrict] = useState<string>("");
@@ -269,14 +269,9 @@ export default function Upload() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const plotImage = file ?? new File(
-      [new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,1,0,0,0,1,8,2,0,0,0,144,119,83,222,0,0,0,12,73,68,65,84,8,215,99,248,207,192,0,0,0,2,0,1,227,149,169,75,0,0,0,0,73,69,78,68,174,66,96,130])],
-      "plot.png", { type: "image/png" }
-    );
-
     uploadMutation.mutate(
       {
-        image: plotImage,
+        image: file ?? undefined,
          projectName,
          location,
          district,
@@ -618,7 +613,7 @@ export default function Upload() {
                 <div className="relative">
                   <select
                     value={style}
-                    onChange={(e) => setStyle(e.target.value as UploadPlotBodyPlotStyle)}
+                    onChange={(e) => setStyle(e.target.value as PlotUploadInputPlotStyle)}
                     className="w-full px-4 py-3 rounded-xl bg-background border-2 border-border focus:border-primary focus:ring-4 focus:ring-primary/10 outline-none transition-all appearance-none pr-10"
                   >
                     <optgroup label="Modern Styles">
@@ -638,9 +633,14 @@ export default function Upload() {
                       <option value="goan_colonial">Goan Colonial (Balcao / Portuguese)</option>
                     </optgroup>
                     <optgroup label="South Indian Styles">
-                      <option value="kerala_traditional">Kerala Traditional (Nalukettu / Tharavad)</option>
-                      <option value="south_dravidian">South Dravidian (Chettinad / Tamil)</option>
-                      <option value="chettinad_mansion">Chettinad Grand Mansion (Aathangudi Tiles)</option>
+                      <option value="kerala_traditional">Kerala Traditional / Nalukettu</option>
+                      <option value="tamil_traditional">Tamil Traditional</option>
+                      <option value="chettinad_mansion">Chettinad</option>
+                      <option value="south_indian_courtyard">South Indian Courtyard</option>
+                      <option value="karnataka_traditional">Karnataka Traditional</option>
+                      <option value="andhra_telangana_traditional">Andhra / Telangana Traditional</option>
+                      <option value="contemporary_south_indian">Contemporary South Indian</option>
+                      {style === "south_dravidian" && <option value="south_dravidian">South Dravidian (legacy project)</option>}
                     </optgroup>
                     <optgroup label="Urban &amp; Luxury">
                       <option value="compact_urban">Urban Compact</option>
@@ -669,7 +669,7 @@ export default function Upload() {
                   ].map((t) => (
                     <label
                       key={t.id}
-                      onClick={() => setTier(t.id as UploadPlotBodyTier)}
+                      onClick={() => setTier(t.id as PlotUploadInputTier)}
                       className={`flex items-center justify-between p-4 rounded-xl border-2 cursor-pointer transition-all select-none ${tier === t.id ? "border-primary bg-primary/5 shadow-sm shadow-primary/10" : "border-border hover:border-primary/40 hover:bg-primary/5"}`}
                     >
                       <div className="flex items-center gap-3">

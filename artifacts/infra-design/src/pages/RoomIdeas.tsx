@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useSearch } from "wouter";
 import { motion } from "framer-motion";
-import { ArrowLeft, Heart, Share2 } from "lucide-react";
+import { ArrowLeft, Heart, Share2, X } from "lucide-react";
 
 interface RoomIdea {
   id: string;
@@ -32,6 +32,8 @@ export default function RoomIdeas() {
   const query = useSearch();
   const roomType = new URLSearchParams(query).get("type") || "living_room";
   const [liked, setLiked] = useState<string[]>([]);
+  const [selectedIdea, setSelectedIdea] = useState<RoomIdea | null>(null);
+  const [shareFeedback, setShareFeedback] = useState<{ id: string; message: string } | null>(null);
 
   const ideas = ROOM_IDEAS[roomType as keyof typeof ROOM_IDEAS] || ROOM_IDEAS.living_room;
   const getRoomTitle = () => {
@@ -50,6 +52,31 @@ export default function RoomIdeas() {
       setLiked(liked.filter((l) => l !== id));
     } else {
       setLiked([...liked, id]);
+    }
+  };
+
+  const shareIdea = async (idea: RoomIdea) => {
+    const shareData = {
+      title: idea.title,
+      text: idea.style,
+      url: window.location.href,
+    };
+
+    if (navigator.share) {
+      try {
+        await navigator.share(shareData);
+        setShareFeedback({ id: idea.id, message: "Room idea shared." });
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+      }
+    }
+
+    try {
+      await navigator.clipboard.writeText(`${idea.title} — ${idea.style} ${window.location.href}`);
+      setShareFeedback({ id: idea.id, message: "Room idea link copied." });
+    } catch {
+      setShareFeedback({ id: idea.id, message: "Sharing isn't available in this browser." });
     }
   };
 
@@ -174,7 +201,11 @@ export default function RoomIdeas() {
                           }`}
                         />
                       </button>
-                      <button className="p-3 bg-white hover:bg-gray-100 rounded-full transition-colors shadow-lg">
+                      <button
+                        onClick={() => void shareIdea(idea)}
+                        aria-label={`Share ${idea.title}`}
+                        className="p-3 bg-white hover:bg-gray-100 rounded-full transition-colors shadow-lg"
+                      >
                         <Share2 className="w-6 h-6 text-gray-600" />
                       </button>
                     </div>
@@ -189,8 +220,14 @@ export default function RoomIdeas() {
                   <div className="p-6 flex-1 flex flex-col">
                     <h3 className="text-lg font-bold text-foreground mb-2">{idea.title}</h3>
                     <p className="text-sm text-muted-foreground mb-4 flex-1">{idea.style}</p>
+                    {shareFeedback?.id === idea.id && (
+                      <p className="mb-3 text-sm text-muted-foreground" aria-live="polite">{shareFeedback.message}</p>
+                    )}
 
-                    <button className="w-full px-4 py-3 rounded-xl bg-gradient-to-r from-primary to-accent text-white font-semibold hover:shadow-lg hover:shadow-primary/30 transition-all active:scale-95">
+                    <button
+                      onClick={() => setSelectedIdea(idea)}
+                      className="w-full px-4 py-3 rounded-xl bg-gradient-to-r from-primary to-accent text-white font-semibold hover:shadow-lg hover:shadow-primary/30 transition-all active:scale-95"
+                    >
                       View Details
                     </button>
                   </div>
@@ -198,6 +235,41 @@ export default function RoomIdeas() {
               </motion.div>
             ))}
           </div>
+
+          {selectedIdea && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="room-idea-detail-title"
+              onClick={() => setSelectedIdea(null)}
+            >
+              <div
+                className="relative w-full max-w-3xl overflow-hidden rounded-2xl bg-card shadow-2xl"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <button
+                  onClick={() => setSelectedIdea(null)}
+                  aria-label="Close room idea details"
+                  className="absolute right-4 top-4 z-10 rounded-full bg-white p-2 shadow hover:bg-gray-100"
+                >
+                  <X className="h-5 w-5 text-gray-700" />
+                </button>
+                <img
+                  src={`${import.meta.env.BASE_URL}images/${selectedIdea.image}`}
+                  alt={selectedIdea.title}
+                  className="max-h-[60vh] w-full object-cover"
+                />
+                <div className="p-6">
+                  <p className="mb-2 text-sm font-semibold text-primary">{getRoomTitle()}</p>
+                  <h2 id="room-idea-detail-title" className="mb-3 text-2xl font-bold text-foreground">
+                    {selectedIdea.title}
+                  </h2>
+                  <p className="text-muted-foreground">{selectedIdea.style}</p>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Call to Action */}
           <motion.div

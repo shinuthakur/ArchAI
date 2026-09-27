@@ -19,16 +19,17 @@ export const HealthCheckResponse = zod.object({
  * Upload a plot image and get an upload ID for analysis
  * @summary Upload a plot image
  */
+export const uploadPlotBodyPlotWidthExclusiveMin = 0;
+
+export const uploadPlotBodyPlotLengthExclusiveMin = 0;
+
 export const UploadPlotBody = zod.object({
-  image: zod.instanceof(File),
+  image: zod.instanceof(File).optional(),
   projectName: zod
     .string()
     .optional()
     .describe("Human-readable family project name"),
-  location: zod
-    .string()
-    .optional()
-    .describe("City, town, or village where the plot is located"),
+  location: zod.string().optional().describe("City"),
   district: zod
     .string()
     .optional()
@@ -36,13 +37,40 @@ export const UploadPlotBody = zod.object({
   localAuthority: zod
     .string()
     .optional()
-    .describe(
-      "Municipality, corporation, development authority, town panchayat, or gram panchayat",
-    ),
-  plotWidth: zod.number().optional().describe("Width of plot in feet"),
-  plotLength: zod.number().optional().describe("Length of plot in feet"),
+    .describe("Municipality or development authority"),
+  plotWidth: zod
+    .number()
+    .gt(uploadPlotBodyPlotWidthExclusiveMin)
+    .optional()
+    .describe("Width of plot in feet"),
+  plotLength: zod
+    .number()
+    .gt(uploadPlotBodyPlotLengthExclusiveMin)
+    .optional()
+    .describe("Length of plot in feet"),
   plotStyle: zod
-    .enum(["modern", "traditional_indian", "compact_urban"])
+    .enum([
+      "modern",
+      "modern_minimalist",
+      "traditional_indian",
+      "traditional_haveli",
+      "compact_urban",
+      "luxury_villa",
+      "kerala_traditional",
+      "tamil_traditional",
+      "chettinad_mansion",
+      "south_indian_courtyard",
+      "karnataka_traditional",
+      "andhra_telangana_traditional",
+      "contemporary_south_indian",
+      "south_dravidian",
+      "northeast_tribal",
+      "rajasthani_haveli",
+      "marathi_wada",
+      "goan_colonial",
+      "bengali_traditional",
+      "himachali_wood",
+    ])
     .optional()
     .describe("Preferred design style"),
   tier: zod

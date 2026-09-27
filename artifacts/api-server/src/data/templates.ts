@@ -733,6 +733,88 @@ const SOUTH_DRAVIDIAN_TEMPLATES: DesignTemplate[] = [
   },
 ];
 
+// Distinct South Indian residential concepts. These room blocks are conceptual,
+// not sanctioned drawings; the dynamic generator scales them to the entered plot.
+const SOUTH_INDIAN_TEMPLATES: DesignTemplate[] = [
+  {
+    id: "tamil-traditional-20x40", name: "Tamil Traditional 20×40",
+    style: "tamil_traditional", plotSize: "small", plotWidth: 20, plotLength: 40,
+    description: "Tamil family home with a shaded Thinnai at the entrance, living hall, compact Mutram for light and ventilation, a puja niche, and a rear kitchen. Kolam threshold and ventilated jaali suit the frontage.",
+    rooms: [
+      { name: "Thinnai (Shaded Sit-out)", x: 2, y: 0, width: 16, length: 5, height: 10, color: "#B7950B" },
+      { name: "Living Hall", x: 0, y: 5, width: 20, length: 9, height: 10, color: "#C0392B" },
+      { name: "Dining", x: 0, y: 14, width: 7, length: 10, height: 10, color: "#E67E22" },
+      { name: "Mutram (Open Courtyard)", x: 7, y: 14, width: 7, length: 10, height: 0, color: "#A9DFBF" },
+      { name: "Bedroom 1", x: 14, y: 14, width: 6, length: 10, height: 10, color: "#8E44AD" },
+      { name: "Bedroom 2", x: 0, y: 24, width: 10, length: 10, height: 10, color: "#2980B9" },
+      { name: "Kitchen", x: 10, y: 24, width: 10, length: 10, height: 10, color: "#D35400" },
+      { name: "Puja Niche", x: 0, y: 34, width: 6, length: 6, height: 10, color: "#F1C40F" },
+      { name: "Washroom", x: 10, y: 34, width: 7, length: 6, height: 9, color: "#1ABC9C" },
+    ],
+  },
+  {
+    id: "south-courtyard-30x40", name: "South Indian Courtyard 30×40",
+    style: "south_indian_courtyard", plotSize: "medium", plotWidth: 30, plotLength: 40,
+    description: "A shaded South Indian home organised around an open central courtyard for daylight and airflow, with a protected entrance, connected dining, and a clear drainage route from the courtyard.",
+    rooms: [
+      { name: "Shaded Entrance Verandah", x: 4, y: 0, width: 22, length: 5, height: 10, color: "#B7950B" },
+      { name: "Family Living", x: 0, y: 5, width: 30, length: 10, height: 10, color: "#C0392B" },
+      { name: "Dining", x: 0, y: 15, width: 10, length: 10, height: 10, color: "#E67E22" },
+      { name: "Open Courtyard", x: 10, y: 15, width: 10, length: 10, height: 0, color: "#A9DFBF" },
+      { name: "Bedroom 1", x: 20, y: 15, width: 10, length: 10, height: 10, color: "#8E44AD" },
+      { name: "Bedroom 2", x: 0, y: 25, width: 12, length: 15, height: 10, color: "#2980B9" },
+      { name: "Kitchen", x: 12, y: 25, width: 10, length: 10, height: 10, color: "#D35400" },
+      { name: "Washroom", x: 22, y: 25, width: 8, length: 8, height: 9, color: "#1ABC9C" },
+    ],
+  },
+  {
+    id: "karnataka-traditional-20x40", name: "Karnataka Traditional 20×40",
+    style: "karnataka_traditional", plotSize: "small", plotWidth: 20, plotLength: 40,
+    description: "Karnataka-inspired family home with a Jagali sit-out, practical hall, local stone or laterite accent, and a small ventilating court. Shaded openings and rainwater detailing suit local climate.",
+    rooms: [
+      { name: "Jagali (Entrance Sit-out)", x: 2, y: 0, width: 16, length: 5, height: 10, color: "#B7950B" },
+      { name: "Living Hall", x: 0, y: 5, width: 20, length: 10, height: 10, color: "#C0392B" },
+      { name: "Dining", x: 0, y: 15, width: 12, length: 9, height: 10, color: "#E67E22" },
+      { name: "Light Court", x: 12, y: 15, width: 8, length: 9, height: 0, color: "#A9DFBF" },
+      { name: "Bedroom 1", x: 0, y: 24, width: 10, length: 10, height: 10, color: "#8E44AD" },
+      { name: "Kitchen", x: 10, y: 24, width: 10, length: 10, height: 10, color: "#D35400" },
+      { name: "Bedroom 2", x: 0, y: 34, width: 12, length: 6, height: 10, color: "#2980B9" },
+      { name: "Washroom", x: 12, y: 34, width: 8, length: 6, height: 9, color: "#1ABC9C" },
+    ],
+  },
+  {
+    id: "andhra-telangana-20x40", name: "Andhra / Telangana Traditional 20×40",
+    style: "andhra_telangana_traditional", plotSize: "small", plotWidth: 20, plotLength: 40,
+    description: "A compact Deccan family home with an Arugu entrance ledge, shaded verandah, screened west-facing openings, a family hall, and durable stone/plaster finishes for hot seasons.",
+    rooms: [
+      { name: "Arugu & Verandah", x: 2, y: 0, width: 16, length: 5, height: 10, color: "#B7950B" },
+      { name: "Family Hall", x: 0, y: 5, width: 20, length: 10, height: 10, color: "#C0392B" },
+      { name: "Bedroom 1", x: 0, y: 15, width: 10, length: 10, height: 10, color: "#8E44AD" },
+      { name: "Dining", x: 10, y: 15, width: 10, length: 10, height: 10, color: "#E67E22" },
+      { name: "Kitchen", x: 0, y: 25, width: 10, length: 9, height: 10, color: "#D35400" },
+      { name: "Bedroom 2", x: 10, y: 25, width: 10, length: 9, height: 10, color: "#2980B9" },
+      { name: "Washroom", x: 0, y: 34, width: 7, length: 6, height: 9, color: "#1ABC9C" },
+      { name: "Utility / Light Court", x: 10, y: 34, width: 10, length: 6, height: 0, color: "#A9DFBF" },
+    ],
+  },
+  {
+    id: "contemporary-south-30x40", name: "Contemporary South Indian 30×40",
+    style: "contemporary_south_indian", plotSize: "medium", plotWidth: 30, plotLength: 40,
+    description: "Contemporary South Indian home with a shaded entry and car porch, restrained local-stone accent, cross-ventilated family spaces, practical chajjas, and a roof designed for heat and rain protection.",
+    rooms: [
+      { name: "Car Porch", x: 0, y: 0, width: 12, length: 14, height: 0, color: "#95A5A6" },
+      { name: "Shaded Sit-out", x: 12, y: 0, width: 18, length: 5, height: 10, color: "#B7950B" },
+      { name: "Living Hall", x: 12, y: 5, width: 18, length: 9, height: 10, color: "#C0392B" },
+      { name: "Dining", x: 0, y: 14, width: 16, length: 10, height: 10, color: "#E67E22" },
+      { name: "Bedroom 1", x: 16, y: 14, width: 14, length: 12, height: 10, color: "#8E44AD" },
+      { name: "Kitchen", x: 0, y: 24, width: 12, length: 10, height: 10, color: "#D35400" },
+      { name: "Washroom", x: 12, y: 24, width: 4, length: 8, height: 9, color: "#1ABC9C" },
+      { name: "Bedroom 2", x: 16, y: 26, width: 14, length: 14, height: 10, color: "#2980B9" },
+      { name: "Utility", x: 0, y: 34, width: 12, length: 6, height: 9, color: "#A9DFBF" },
+    ],
+  },
+];
+
 // ─── NORTH EAST INDIA (ASSAM / MEGHALAYA / SIKKIM TRIBAL) ────────────────────
 const NORTHEAST_TRIBAL_TEMPLATES: DesignTemplate[] = [
   {
@@ -947,6 +1029,7 @@ const CHETTINAD_MANSION_TEMPLATES: DesignTemplate[] = [
 (DESIGN_TEMPLATES as DesignTemplate[]).push(
   ...KERALA_TRADITIONAL_TEMPLATES,
   ...SOUTH_DRAVIDIAN_TEMPLATES,
+  ...SOUTH_INDIAN_TEMPLATES,
   ...NORTHEAST_TRIBAL_TEMPLATES,
   ...RAJASTHANI_HAVELI_TEMPLATES,
   ...MARATHI_WADA_TEMPLATES,
@@ -975,6 +1058,11 @@ export function findBestTemplate(
     luxury_villa: "luxury_villa",
     kerala_traditional: "kerala_traditional",
     south_dravidian: "south_dravidian",
+    tamil_traditional: "tamil_traditional",
+    south_indian_courtyard: "south_indian_courtyard",
+    karnataka_traditional: "karnataka_traditional",
+    andhra_telangana_traditional: "andhra_telangana_traditional",
+    contemporary_south_indian: "contemporary_south_indian",
     northeast_tribal: "northeast_tribal",
     rajasthani_haveli: "rajasthani_haveli",
     marathi_wada: "marathi_wada",
@@ -1010,7 +1098,7 @@ export interface SoilInfo {
   description: string;
 }
 
-export const SOIL_DATA: Record<string, SoilInfo> = {
+const UNVERIFIED_SOIL_EXAMPLES: Record<string, SoilInfo> = {
   clay: {
     label: "Clay Soil",
     foundation: "Raft Foundation or Pile Foundation",
@@ -1145,6 +1233,23 @@ export const SOIL_DATA: Record<string, SoilInfo> = {
   },
 };
 
+// A user-selected soil category is not a geotechnical investigation. Do not
+// expose the illustrative legacy bearing/depth/foundation figures as site data.
+export const SOIL_DATA: Record<string, SoilInfo> = Object.fromEntries(
+  Object.entries(UNVERIFIED_SOIL_EXAMPLES).map(([key, example]) => [
+    key,
+    {
+      label: example.label,
+      foundation: "To be designed after a site-specific soil investigation",
+      depth: "Not determined",
+      bearing: "Not measured",
+      warnings: ["Obtain a geotechnical report and licensed structural design before construction."],
+      costImpact: "Cannot be determined from soil type alone",
+      description: "Soil description is user-selected and unverified; bearing, groundwater and settlement require testing.",
+    },
+  ]),
+);
+
 // ── Dynamic template generator — scales any base template to exact plot dims ──
 
 const STYLE_DISPLAY_NAMES: Record<string, string> = {
@@ -1156,6 +1261,11 @@ const STYLE_DISPLAY_NAMES: Record<string, string> = {
   luxury_villa: "Luxury Villa",
   kerala_traditional: "Kerala Nalukettu",
   south_dravidian: "South Dravidian",
+  tamil_traditional: "Tamil Traditional",
+  south_indian_courtyard: "South Indian Courtyard",
+  karnataka_traditional: "Karnataka Traditional",
+  andhra_telangana_traditional: "Andhra / Telangana Traditional",
+  contemporary_south_indian: "Contemporary South Indian",
   northeast_tribal: "Northeast Tribal",
   rajasthani_haveli: "Rajasthani Haveli",
   marathi_wada: "Marathi Wada",
@@ -1164,6 +1274,10 @@ const STYLE_DISPLAY_NAMES: Record<string, string> = {
   himachali_wood: "Himachali Kath-Kuni",
   chettinad_mansion: "Chettinad Mansion",
 };
+
+export function isSupportedStyle(style: string): boolean {
+  return Object.prototype.hasOwnProperty.call(STYLE_DISPLAY_NAMES, style);
+}
 
 export function generateDynamicTemplate(
   plotWidth: number,

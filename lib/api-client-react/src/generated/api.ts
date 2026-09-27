@@ -21,8 +21,8 @@ import type {
   ErrorResponse,
   GetTemplatesParams,
   HealthStatus,
+  PlotUploadInput,
   TemplatesResponse,
-  UploadPlotBody,
   UploadResponse,
 } from "./api.schemas";
 
@@ -120,34 +120,36 @@ export const getUploadPlotUrl = () => {
 };
 
 export const uploadPlot = async (
-  uploadPlotBody: UploadPlotBody,
+  plotUploadInput: PlotUploadInput,
   options?: RequestInit,
 ): Promise<UploadResponse> => {
   const formData = new FormData();
-  formData.append(`image`, uploadPlotBody.image);
-  if (uploadPlotBody.projectName !== undefined) {
-    formData.append(`projectName`, uploadPlotBody.projectName);
+  if (plotUploadInput.image !== undefined) {
+    formData.append(`image`, plotUploadInput.image);
   }
-  if (uploadPlotBody.location !== undefined) {
-    formData.append(`location`, uploadPlotBody.location);
+  if (plotUploadInput.projectName !== undefined) {
+    formData.append(`projectName`, plotUploadInput.projectName);
   }
-  if (uploadPlotBody.district !== undefined) {
-    formData.append(`district`, uploadPlotBody.district);
+  if (plotUploadInput.location !== undefined) {
+    formData.append(`location`, plotUploadInput.location);
   }
-  if (uploadPlotBody.localAuthority !== undefined) {
-    formData.append(`localAuthority`, uploadPlotBody.localAuthority);
+  if (plotUploadInput.district !== undefined) {
+    formData.append(`district`, plotUploadInput.district);
   }
-  if (uploadPlotBody.plotWidth !== undefined) {
-    formData.append(`plotWidth`, uploadPlotBody.plotWidth.toString());
+  if (plotUploadInput.localAuthority !== undefined) {
+    formData.append(`localAuthority`, plotUploadInput.localAuthority);
   }
-  if (uploadPlotBody.plotLength !== undefined) {
-    formData.append(`plotLength`, uploadPlotBody.plotLength.toString());
+  if (plotUploadInput.plotWidth !== undefined) {
+    formData.append(`plotWidth`, plotUploadInput.plotWidth.toString());
   }
-  if (uploadPlotBody.plotStyle !== undefined) {
-    formData.append(`plotStyle`, uploadPlotBody.plotStyle);
+  if (plotUploadInput.plotLength !== undefined) {
+    formData.append(`plotLength`, plotUploadInput.plotLength.toString());
   }
-  if (uploadPlotBody.tier !== undefined) {
-    formData.append(`tier`, uploadPlotBody.tier);
+  if (plotUploadInput.plotStyle !== undefined) {
+    formData.append(`plotStyle`, plotUploadInput.plotStyle);
+  }
+  if (plotUploadInput.tier !== undefined) {
+    formData.append(`tier`, plotUploadInput.tier);
   }
 
   return customFetch<UploadResponse>(getUploadPlotUrl(), {
@@ -164,14 +166,14 @@ export const getUploadPlotMutationOptions = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof uploadPlot>>,
     TError,
-    { data: BodyType<UploadPlotBody> },
+    { data: BodyType<PlotUploadInput> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
   Awaited<ReturnType<typeof uploadPlot>>,
   TError,
-  { data: BodyType<UploadPlotBody> },
+  { data: BodyType<PlotUploadInput> },
   TContext
 > => {
   const mutationKey = ["uploadPlot"];
@@ -185,7 +187,7 @@ export const getUploadPlotMutationOptions = <
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof uploadPlot>>,
-    { data: BodyType<UploadPlotBody> }
+    { data: BodyType<PlotUploadInput> }
   > = (props) => {
     const { data } = props ?? {};
 
@@ -198,7 +200,7 @@ export const getUploadPlotMutationOptions = <
 export type UploadPlotMutationResult = NonNullable<
   Awaited<ReturnType<typeof uploadPlot>>
 >;
-export type UploadPlotMutationBody = BodyType<UploadPlotBody>;
+export type UploadPlotMutationBody = BodyType<PlotUploadInput>;
 export type UploadPlotMutationError = ErrorType<ErrorResponse>;
 
 /**
@@ -211,14 +213,14 @@ export const useUploadPlot = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof uploadPlot>>,
     TError,
-    { data: BodyType<UploadPlotBody> },
+    { data: BodyType<PlotUploadInput> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<
   Awaited<ReturnType<typeof uploadPlot>>,
   TError,
-  { data: BodyType<UploadPlotBody> },
+  { data: BodyType<PlotUploadInput> },
   TContext
 > => {
   return useMutation(getUploadPlotMutationOptions(options));

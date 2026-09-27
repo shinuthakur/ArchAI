@@ -3,43 +3,28 @@ import multer from "multer";
 import path from "path";
 import { randomUUID } from "crypto";
 import fs from "fs";
+import { openai } from "@workspace/integrations-openai-ai-server";
 import {
   generateDynamicTemplate,
   getElectricalRecommendations,
   getPlumbingRecommendations,
   getCostEstimate,
+  isSupportedStyle,
   SOIL_DATA,
 } from "../data/templates.js";
 
 const router: IRouter = Router();
 
-// ─── Gemini API Helper ───────────────────────────────────────────────────────
+// Shared text-report helper using the project's existing Replit AI integration.
 async function callGemini(prompt: string, maxTokens = 4096): Promise<string> {
-  const GEMINI_KEY = process.env["GEMINI_API_KEY"];
-  if (!GEMINI_KEY) throw new Error("GEMINI_API_KEY not configured");
-
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=${GEMINI_KEY}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { maxOutputTokens: maxTokens, temperature: 0.2 },
-      }),
-    }
-  );
-
-  if (!res.ok) {
-    const errText = await res.text();
-    console.error("Gemini API error:", errText);
-    throw new Error(`Gemini API error: ${res.status}`);
-  }
-
-  const data = await res.json() as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-  };
-  return data.candidates?.[0]?.content?.parts?.[0]?.text ?? "{}";
+  const response = await openai.chat.completions.create({
+    model: "gpt-5.4-mini",
+    max_completion_tokens: maxTokens,
+    messages: [{ role: "user", content: prompt }],
+  });
+  const text = response.choices[0]?.message?.content;
+  if (!text) throw new Error("AI returned no report text");
+  return text;
 }
 
 const uploadDir = path.join(process.cwd(), "uploads");
@@ -120,15 +105,18 @@ function getRegulatoryProfile(
     "Use a shaded entrance, protected windows, a simple RCC/masonry grid, and locally available finishes that a small-town contractor can execute.",
   ];
   let regionalTerms = ["sit-out", "verandah", "chajja", "jaali", "courtyard"];
-  const authorityConfidence: RegulatoryProfile["authorityConfidence"] = district && localAuthority
-    ? "specific"
-    : state ? "state-level" : "local-input-needed";
+  // User-entered names do not verify a jurisdiction or its current by-laws.
+  const authorityConfidence: RegulatoryProfile["authorityConfidence"] = state
+    ? "state-level" : "local-input-needed";
 
   if (normalizedState.includes("kerala")) {
     stateRegulations = [
       ...commonRegulations,
-      "Kerala Municipality Building Rules (KMBR), current amended version, for a Municipality/Corporation jurisdiction",
-      "Kerala Panchayat Building Rules (KPBR), current amended version, for a Grama Panchayat jurisdiction",
+      ...(localAuthority.toLowerCase().includes("panchayat")
+        ? ["Kerala Panchayat Building Rules (KPBR), verify current amended version with the Grama Panchayat"]
+        : localAuthority.toLowerCase().match(/municipal|corporation/)
+          ? ["Kerala Municipality Building Rules (KMBR), verify current amended version with the Municipality/Corporation"]
+          : ["Confirm whether KMBR (municipal) or KPBR (panchayat) applies with the local authority"]),
       "Kerala Municipality/Panchayat Act, local master plan, and road-width/setback schedules where applicable",
     ];
     stateRecommendations = [
@@ -234,12 +222,6 @@ router.post("/scan-image", async (req, res) => {
     return;
   }
 
-  const GEMINI_KEY = process.env["GEMINI_API_KEY"];
-  if (!GEMINI_KEY) {
-    res.status(500).json({ error: "Gemini API key not configured" });
-    return;
-  }
-
   const prompt = `You are ArchAI's plot-survey vision engine. Act as a senior Indian architect, land surveyor, and civil engineer. Analyze the complete image before answering. This may be a satellite image, site photograph, sanctioned-plan scan, hand sketch, or a low-quality drawing.
 
 ACCURACY PROTOCOL:
@@ -293,38 +275,19 @@ Return ONLY valid JSON matching this structure. Use null for unknown numbers, em
 }`;
 
   try {
-    const geminiRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=${GEMINI_KEY}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{
-            parts: [
-              { inline_data: { mime_type: mimeType, data: cleanBase64 } },
-              { text: prompt },
-            ],
-          }],
-          generationConfig: {
-            maxOutputTokens: 2048,
-            temperature: 0.05,
-            responseMimeType: "application/json",
-          },
-        }),
-      }
-    );
-
-    if (!geminiRes.ok) {
-      const errText = await geminiRes.text();
-      console.error("Gemini API error:", errText);
-      res.status(500).json({ error: "Image scan failed" });
-      return;
-    }
-
-    const geminiData = await geminiRes.json() as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    const rawText = geminiData.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+    const vision = await openai.chat.completions.create({
+      model: "gpt-5.4-mini",
+      max_completion_tokens: 2048,
+      messages: [{
+        role: "user",
+        content: [
+          { type: "text", text: prompt },
+          { type: "image_url", image_url: { url: `data:${mimeType};base64,${cleanBase64}` } },
+        ],
+      }],
+    });
+    const rawText = vision.choices[0]?.message?.content;
+    if (!rawText) throw new Error("AI returned no image scan text");
 
     let scan: Record<string, unknown>;
     try {
@@ -385,9 +348,19 @@ router.post("/upload", upload.single("image"), (req, res) => {
   const location = String(req.body.location || "").trim();
   const district = String(req.body.district || "").trim();
   const localAuthority = String(req.body.localAuthority || "").trim();
-  const plotWidth = parseFloat(req.body.plotWidth) || 20;
-  const plotLength = parseFloat(req.body.plotLength) || 40;
-  const plotStyle = req.body.plotStyle || "modern";
+  const plotWidth = Number(req.body.plotWidth);
+  const plotLength = Number(req.body.plotLength);
+  const plotStyle = String(req.body.plotStyle || "modern");
+  if (![plotWidth, plotLength].every((size) => Number.isFinite(size) && size > 0 && size <= 1000)) {
+    if (req.file) fs.unlink(req.file.path, () => {});
+    res.status(400).json({ error: "INVALID_PLOT", message: "Enter finite positive plot dimensions up to 1,000 ft." });
+    return;
+  }
+  if (!isSupportedStyle(plotStyle)) {
+    if (req.file) fs.unlink(req.file.path, () => {});
+    res.status(400).json({ error: "INVALID_STYLE", message: "Choose a supported architectural style." });
+    return;
+  }
   const tier = req.body.tier || "free";
   const soilType = req.body.soilType || "loamy";
   const geoRegion = req.body.geoRegion || "North India";
@@ -420,7 +393,7 @@ router.post("/upload", upload.single("image"), (req, res) => {
 
   res.json({
     uploadId,
-    message: "Plot image uploaded successfully",
+    message: req.file ? "Plot image received; concept created" : "Plot concept created from the supplied dimensions",
     plotWidth,
     plotLength,
     plotStyle,
@@ -459,6 +432,16 @@ router.post("/:uploadId/front-elevations", async (req, res) => {
     ? path.join(uploadDir, record.filename)
     : null;
   const hasSourceImage = Boolean(sourceImagePath && fs.existsSync(sourceImagePath));
+  const styleCues: Record<string, string> = {
+    kerala_traditional: "Kerala Nalukettu: Poomukham, Charupadi, deep Mangalore-tile roof, laterite plinth and monsoon drainage; keep the frontage modest.",
+    tamil_traditional: "Tamil residential tradition: shaded Thinnai, Kolam threshold, Mutram-inspired light and jaali; avoid temple or palace ornament.",
+    chettinad_mansion: "Chettinad residential character: pillared Thinnai, restrained Athangudi tile accents, lime-look plaster and timber details scaled to the actual plot.",
+    south_dravidian: "Chettinad/Tamil residential character: Thinnai and Mutram, terracotta roof and local stone; do not depict temple architecture.",
+    south_indian_courtyard: "Court-centred family home: a small drained open courtyard, protected verandah and cross-ventilated rooms; keep court dimensions plausible.",
+    karnataka_traditional: "Karnataka home: Jagali sit-out, local granite or laterite, monsoon-friendly Mangalore-tile eaves and practical rainwater edge.",
+    andhra_telangana_traditional: "Andhra/Telangana home: Arugu, shaded verandah, deep chajjas, jaali and granite/terracotta accents suitable for summer heat.",
+    contemporary_south_indian: "Contemporary South Indian home: simple RCC frame, shaded car porch, deep window chajjas, local stone/terracotta details and heat-protected roof.",
+  };
 
   const directions = [
     {
@@ -517,6 +500,7 @@ router.post("/:uploadId/front-elevations", async (req, res) => {
     const { editImages, generateImageBuffer } = await import("@workspace/integrations-openai-ai-server");
     const commonBrief = `This is a plot-specific, self-build front elevation for a real Indian family residence.
 Project: ${record.projectName}.
+Chosen residential style: ${template.name}. ${styleCues[record.plotStyle] ?? "Follow the selected architectural style and local climate."}
 Location hierarchy: ${record.location || "not specified"} → ${record.geoState || "state not specified"} → ${record.district || "district not specified"} → ${record.localAuthority || "local authority not specified"}.
 Plot: ${record.plotWidth} ft frontage × ${record.plotLength} ft depth.
 Plot shape from scan: ${String(plotScan.plotShape ?? "not verified")}.
@@ -640,31 +624,13 @@ router.get("/:uploadId/design", (req, res) => {
   const costEstimate = getCostEstimate(template, record.tier);
 
   const soil = SOIL_DATA[record.soilType];
-  const foundationRec = soil
-    ? `Foundation: ${soil.foundation} (depth: ${soil.depth})`
-    : "Foundation: Isolated footing for stable soil conditions";
-  const bearingRec = soil
-    ? `Bearing capacity: ${soil.bearing} — ${soil.costImpact}`
-    : "Bearing capacity: Standard RCC footing design";
-
-  const seismicZoneMap: Record<string, string> = {
-    "North India": "Zone IV (High Seismic)", "South India": "Zone II–III (Low–Moderate)",
-    "East India": "Zone III–IV", "West India": "Zone III–IV",
-    "Northeast India": "Zone V (Very High Seismic)", "Central India": "Zone II–III",
-  };
-  const seismicZone = seismicZoneMap[record.geoRegion] || "Zone III (Moderate)";
-
   const structuralRecs = [
     `Plot ${record.plotWidth}×${record.plotLength} ft (${(record.plotWidth * record.plotLength).toFixed(0)} sq ft) — ${template.plotSize} category`,
-    foundationRec,
-    bearingRec,
+    `Selected soil description: ${soil?.label ?? "not verified"}. Foundation type, depth and bearing capacity require a site-specific soil investigation and structural calculation.`,
     `Region: ${record.geoRegion}${record.geoState ? ` (${record.geoState})` : ""} | Climate: ${record.climate}`,
-    `Seismic Design: ${seismicZone} — design per IS 1893:2016`,
-    "Structure: RCC frame with M20 concrete and Fe415 TMT steel (min)",
-    "Exterior walls: 230 mm fly-ash brick (IS 12894); Interior: 115 mm AAC block",
-    "Roof: 125 mm RCC flat slab with 2-coat APP waterproofing membrane",
-    "Column size: 230×300 mm (G+1); 300×400 mm (G+2) — verify with structural engineer",
-    "Beam: Main 230×450 mm; Secondary 230×300 mm — as per loading",
+    "Seismic zone: confirm from the official site-specific IS 1893 map; a broad region is not sufficient to assign a design zone.",
+    "Structural system, member sizes, reinforcement, slab and roof build-up require storey count, spans, loads, soil report, climate and a checked structural design.",
+    "Materials and waterproofing must be specified for the site's exposure and measured design, not assumed from plot size.",
     ...(soil?.warnings.slice(0, 2) ?? []),
     ...(record.tier === "premium" ? [
       "Earthquake-resistant design: Ductile detailing per IS 13920:2016",
@@ -773,12 +739,12 @@ Return ONLY this exact JSON structure (all fields required, be specific and tech
   ],
   "structuralReport": {
     "recommendedSystem": "<structural system — RCC frame / load-bearing / steel frame with reason>",
-    "columnGrid": "<column spacing recommendation with dimensions e.g. '3.5m × 4.0m grid with 300×300mm columns'>",
-    "beamSizes": "<beam depth and width recommendation with IS 456 reference>",
-    "slabThickness": "<slab recommendation in mm with span rationale>",
-    "foundationDetail": "<very specific foundation type, depth, and why — referencing soil bearing capacity>",
-    "seismicDesign": "<IS 1893:2016 zone for this region, design recommendation>",
-    "steelGrade": "<recommended steel grade and concrete grade>",
+    "columnGrid": "<requires calculated loads and site-specific plan; do not specify sizes from plot area>",
+    "beamSizes": "<requires structural calculations; no unsupported dimensions>",
+    "slabThickness": "<requires spans and structural calculations; no unsupported dimensions>",
+    "foundationDetail": "<requires soil investigation and calculated loads; selected soil label is not a bearing test>",
+    "seismicDesign": "<verify zone from official site-specific IS 1893 map; do not infer it from region>",
+    "steelGrade": "<to be specified in checked structural design>",
     "warnings": ["<structural warning 1 specific to this soil/region>", "<warning 2>"],
     "engineerNote": "Structural drawings must be signed and sealed by a licensed Structural Engineer (RCC Designer) before submitting to local authority for building permit."
   },
@@ -804,14 +770,14 @@ Return ONLY this exact JSON structure (all fields required, be specific and tech
     }
   },
   "codeCompliance": {
-    "coverageAllowed": "<typical plot coverage % allowed in ${record.geoRegion}>",
-    "estimatedCoverage": "<estimated coverage % for this layout>",
-    "farFsi": "<typical FAR/FSI for this region and plot category>",
-    "setbacks": "<front/side/rear setback requirements for this region>",
-    "heightLimit": "<recommended max height before lift/fire NOC is needed>",
-    "parkingRequired": "<number of car spaces required for this home size>",
-    "rainwaterHarvesting": "<mandatory or recommended based on plot area>",
-    "reraNote": "<RERA applicability note for this project scale>"
+    "coverageAllowed": "<confirm with current local authority schedule; never invent a number>",
+    "estimatedCoverage": "<cannot be determined without an approved building footprint and setbacks>",
+    "farFsi": "<confirm with current local authority schedule>",
+    "setbacks": "<confirm road width, plot approval and current local authority schedule>",
+    "heightLimit": "<confirm with the local authority>",
+    "parkingRequired": "<confirm with the local authority>",
+    "rainwaterHarvesting": "<confirm local requirement and site drainage>",
+    "reraNote": "<confirm applicability for proposed sale/development; do not infer from area alone>"
   },
   "boqSummary": {
     "plotAreaSqFt": ${area},
@@ -878,15 +844,35 @@ Return ONLY this exact JSON structure (all fields required, be specific and tech
     try {
       const jsonMatch = rawText.match(/\{[\s\S]*\}/);
       analysis = JSON.parse(jsonMatch ? jsonMatch[0] : rawText);
+      if (!analysis || typeof analysis !== "object" || Array.isArray(analysis) ||
+        typeof analysis.plotSummary !== "string" ||
+        !Array.isArray(analysis.insights) || !Array.isArray(analysis.alternatives) ||
+        !Array.isArray(analysis.proTips) || typeof analysis.materialRec !== "string" ||
+        typeof analysis.vastuNotes !== "string" ||
+        !["spaceScore", "vastuScore", "lightScore"].every((key) =>
+          typeof analysis[key] === "number" && Number.isFinite(analysis[key]) && (analysis[key] as number) >= 0 && (analysis[key] as number) <= 100
+        )) throw new Error("Incomplete or invalid analysis response");
     } catch {
-      analysis = buildFallbackAnalysis(record, template, soil, area, styleLabel);
+      res.status(502).json({ error: "INVALID_ANALYSIS", message: "The AI returned an incomplete report. Please retry later; no unverified fallback was generated." });
+      return;
     }
 
+    // No retrieved, versioned local by-law is available here; do not expose
+    // generated regulatory numbers as if they were verified for this plot.
+    analysis.codeCompliance = {
+      coverageAllowed: "Confirm with the current local authority schedule",
+      estimatedCoverage: "Requires a measured, approved footprint",
+      farFsi: "Confirm with the current local authority schedule",
+      setbacks: "Confirm road width and the current local authority schedule",
+      heightLimit: "Confirm for this plot and proposed building",
+      parkingRequired: "Confirm with the local authority",
+      rainwaterHarvesting: "Confirm local requirements and drainage",
+      reraNote: "Confirm applicability for the proposed project",
+    };
     res.json({ uploadId, analysis, template: { name: template.name, style: template.style, plotWidth: record.plotWidth, plotLength: record.plotLength, rooms: template.rooms.length } });
   } catch (err) {
-    console.error("Analyze error:", err);
-    const analysis = buildFallbackAnalysis(record, template, soil, area, styleLabel);
-    res.json({ uploadId, analysis, template: { name: template.name, style: template.style, plotWidth: record.plotWidth, plotLength: record.plotLength, rooms: template.rooms.length }, fallback: true });
+    req.log.error({ err }, "Analyze error");
+    res.status(503).json({ error: "ANALYSIS_UNAVAILABLE", message: "AI analysis is unavailable. No unverified fallback report was generated." });
   }
 });
 
@@ -904,16 +890,22 @@ router.post("/:uploadId/boq", async (req, res) => {
   const area = record.plotWidth * record.plotLength;
   const soil = SOIL_DATA[record.soilType];
 
-  const prompt = `You are ArchAI — India's expert quantity surveyor and cost estimator. Generate a detailed Bill of Quantities (BOQ) for this residential project.
+  const prompt = `You are ArchAI — a quantity surveyor preparing a preliminary, non-contractual cost estimate. Generate a detailed Bill of Quantities (BOQ) for this residential project.
+
+SAFETY AND ACCURACY:
+- This is a cost estimate, not a structural design, site survey, sanctioned plan, or code-compliance determination.
+- The entered soil type is unverified. Do not infer soil bearing capacity, foundation type/depth/dimensions, reinforcement, concrete grade, or any structural member sizes. List foundation/structural quantities and costs as provisional allowances pending a geotechnical investigation and calculations by a licensed structural engineer.
+- Do not infer permitted built-up area, number of floors, setbacks, coverage, FAR/FSI, parking, sanitation, or rainwater-harvesting requirements from the region or municipality name. State that current requirements must be confirmed with the competent local authority.
+- Use clearly labeled indicative local rates and explicit assumptions; do not represent estimates as current quotations or guaranteed quantities.
 
 PROJECT:
 - Plot: ${record.plotWidth}×${record.plotLength} ft (${area} sqft) | Style: ${record.plotStyle.replace(/_/g, " ")}
 - Region: ${record.geoRegion}${record.geoState ? ` (${record.geoState})` : ""} | Climate: ${record.climate}
-- Soil: ${soil?.label ?? "Standard soil"} | Foundation: ${soil?.foundation ?? "Isolated footing"}
+- User-entered soil description (unverified): ${soil?.label ?? "not provided"}
 - Rooms: ${template.rooms.length} (${template.rooms.map(r => r.name).join(", ")})
-- Estimated built-up area: ${Math.round(area * 0.7)} sqft (assuming 70% coverage)
+- Illustrative area only: ${Math.round(area * 0.7)} sqft (70% planning assumption; not a permitted coverage or measured design)
 
-Return ONLY valid JSON — a complete BOQ with accurate 2024 Indian market rates:
+Return ONLY valid JSON — an indicative BOQ with locally variable rates:
 {
   "projectSummary": {
     "plotArea": "${area} sqft",
@@ -930,19 +922,19 @@ Return ONLY valid JSON — a complete BOQ with accurate 2024 Indian market rates
         { "sno": "A1", "description": "Site clearing and grubbing", "unit": "sqft", "qty": <qty>, "rate": "<₹/unit>", "amount": "<₹>" },
         { "sno": "A2", "description": "Excavation for foundation (manual + machine)", "unit": "cum", "qty": <qty>, "rate": "<₹/cum>", "amount": "<₹>" },
         { "sno": "A3", "description": "Anti-termite treatment (pre-construction, IS 6313)", "unit": "sqft", "qty": <qty>, "rate": "<₹/sqft>", "amount": "<₹>" },
-        { "sno": "A4", "description": "${soil?.foundation ?? 'Isolated RCC footing'}", "unit": "cum", "qty": <qty>, "rate": "<₹/cum>", "amount": "<₹>" },
-        { "sno": "A5", "description": "PCC M10 lean concrete below footing (75mm)", "unit": "cum", "qty": <qty>, "rate": "<₹/cum>", "amount": "<₹>" },
+        { "sno": "A4", "description": "Provisional foundation work allowance — type, dimensions, depth and quantities pending soil investigation and structural design", "unit": "LS", "qty": <qty>, "rate": "<₹>", "amount": "<₹>" },
+        { "sno": "A5", "description": "Foundation blinding concrete allowance — specification and quantity by approved structural design", "unit": "LS", "qty": <qty>, "rate": "<₹>", "amount": "<₹>" },
         { "sno": "A6", "description": "Backfilling with murrum/sand (compacted layers)", "unit": "cum", "qty": <qty>, "rate": "<₹/cum>", "amount": "<₹>" }
       ]
     },
     {
       "section": "B — RCC Structure",
       "items": [
-        { "sno": "B1", "description": "RCC columns M20 with Fe415 TMT bars", "unit": "cum", "qty": <qty>, "rate": "<₹/cum>", "amount": "<₹>" },
-        { "sno": "B2", "description": "RCC beams M20 with Fe415 TMT bars", "unit": "cum", "qty": <qty>, "rate": "<₹/cum>", "amount": "<₹>" },
-        { "sno": "B3", "description": "RCC slab 125mm M20 with Fe415 TMT bars", "unit": "sqft", "qty": <qty>, "rate": "<₹/sqft>", "amount": "<₹>" },
+        { "sno": "B1", "description": "RCC columns and reinforcement — provisional quantity/cost allowance pending structural design", "unit": "LS", "qty": <qty>, "rate": "<₹>", "amount": "<₹>" },
+        { "sno": "B2", "description": "RCC beams and reinforcement — provisional quantity/cost allowance pending structural design", "unit": "LS", "qty": <qty>, "rate": "<₹>", "amount": "<₹>" },
+        { "sno": "B3", "description": "RCC floor/roof slabs and reinforcement — provisional quantity/cost allowance pending structural design", "unit": "LS", "qty": <qty>, "rate": "<₹>", "amount": "<₹>" },
         { "sno": "B4", "description": "Lintel beams over openings", "unit": "cum", "qty": <qty>, "rate": "<₹/cum>", "amount": "<₹>" },
-        { "sno": "B5", "description": "Staircase RCC M20 with MS railing", "unit": "LS", "qty": 1, "rate": "-", "amount": "<₹>" }
+        { "sno": "B5", "description": "Staircase structure and railing — provisional allowance pending approved structural design", "unit": "LS", "qty": 1, "rate": "-", "amount": "<₹>" }
       ]
     },
     {
@@ -1013,7 +1005,7 @@ Return ONLY valid JSON — a complete BOQ with accurate 2024 Indian market rates
         { "sno": "J3", "description": "Sanitary ware — WCs, washbasins, shower trays", "unit": "LS", "qty": 1, "rate": "-", "amount": "<₹>" },
         { "sno": "J4", "description": "Overhead HDPE water tank (1000–2000L)", "unit": "nos", "qty": 1, "rate": "<₹>", "amount": "<₹>" },
         { "sno": "J5", "description": "Underground sump + motor pump set", "unit": "LS", "qty": 1, "rate": "-", "amount": "<₹>" },
-        { "sno": "J6", "description": "Septic tank / STP as per local bylaws", "unit": "LS", "qty": 1, "rate": "-", "amount": "<₹>" }
+        { "sno": "J6", "description": "Sanitation system allowance — type and capacity subject to site conditions and current authority approval", "unit": "LS", "qty": 1, "rate": "-", "amount": "<₹>" }
       ]
     },
     {
@@ -1022,7 +1014,7 @@ Return ONLY valid JSON — a complete BOQ with accurate 2024 Indian market rates
         { "sno": "K1", "description": "Compound wall — 230mm brick, plastered both sides", "unit": "sqft", "qty": <qty>, "rate": "<₹/sqft>", "amount": "<₹>" },
         { "sno": "K2", "description": "Main gate — MS fabricated (or sliding)", "unit": "nos", "qty": 1, "rate": "<₹>", "amount": "<₹>" },
         { "sno": "K3", "description": "Paving/driveway — interlocking pavers or concrete", "unit": "sqft", "qty": <qty>, "rate": "<₹/sqft>", "amount": "<₹>" },
-        { "sno": "K4", "description": "Rainwater harvesting pit/tank (as per BBMP/local bylaws)", "unit": "LS", "qty": 1, "rate": "-", "amount": "<₹>" }
+        { "sno": "K4", "description": "Rainwater management allowance — requirements and design to be confirmed with the competent local authority", "unit": "LS", "qty": 1, "rate": "-", "amount": "<₹>" }
       ]
     }
   ],
@@ -1045,7 +1037,7 @@ Return ONLY valid JSON — a complete BOQ with accurate 2024 Indian market rates
     "architectFees3pct": "<₹ 3% of direct cost>",
     "grandTotal": "<₹ final project cost>",
     "costPerSqFt": "<₹/sqft of built-up area>",
-    "note": "<one sentence note about cost accuracy — market variation, soil conditions, finish grade>"
+      "note": "<state that rates and quantities are indicative and structural/foundation allowances require site investigation and professional design>"
   },
   "optimizationTips": [
     "<cost saving tip 1 — where to use standard spec without compromising quality>",
@@ -1060,9 +1052,78 @@ Return ONLY valid JSON — a complete BOQ with accurate 2024 Indian market rates
     let boq: Record<string, unknown>;
     try {
       const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-      boq = JSON.parse(jsonMatch ? jsonMatch[0] : rawText);
-    } catch {
-      boq = { error: "BOQ generation failed — please retry" };
+      const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : rawText) as unknown;
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error("BOQ response was not a JSON object");
+      }
+      boq = parsed as Record<string, unknown>;
+      const summary = boq.projectSummary;
+      const sections = boq.sections;
+      const costs = boq.costSummary;
+      const summaryFields = [
+        "plotArea", "builtUpArea", "numberOfFloors", "constructionGrade",
+        "regionCostFactor", "estimatedDuration",
+      ];
+      const costFields = [
+        "subTotals", "totalDirectCost", "contingency5pct", "architectFees3pct",
+        "grandTotal", "costPerSqFt", "note",
+      ];
+      if (
+        !summary || typeof summary !== "object" || Array.isArray(summary) ||
+        summaryFields.some((key) => !Object.hasOwn(summary, key)) ||
+        !Array.isArray(sections) || sections.length === 0 ||
+        !costs || typeof costs !== "object" || Array.isArray(costs) ||
+        costFields.some((key) => !Object.hasOwn(costs, key)) ||
+        !Array.isArray((costs as Record<string, unknown>).subTotals) ||
+        !Array.isArray(boq.optimizationTips) ||
+        !(boq.optimizationTips as unknown[]).every((tip) => typeof tip === "string") ||
+        sections.some((section) =>
+          !section || typeof section !== "object" || Array.isArray(section) ||
+          typeof (section as Record<string, unknown>).section !== "string" ||
+          !Array.isArray((section as Record<string, unknown>).items) ||
+          ((section as Record<string, unknown>).items as unknown[]).some((item) =>
+            !item || typeof item !== "object" || Array.isArray(item) ||
+            ["sno", "description", "unit", "qty", "rate", "amount"].some((key) => {
+              const value = (item as Record<string, unknown>)[key];
+              return !Object.hasOwn(item, key) ||
+                (["sno", "description", "unit", "rate", "amount"].includes(key) &&
+                  typeof value !== "string") ||
+                (key === "qty" && typeof value !== "string" &&
+                  (typeof value !== "number" || !Number.isFinite(value)));
+            }),
+          ),
+        )
+      ) {
+        throw new Error("BOQ response was missing required sections or fields");
+      }
+      for (const item of (sections as Array<{ items: Array<Record<string, unknown>> }>).flatMap((section) => section.items)) {
+        const safeDescriptions: Record<string, string> = {
+          A2: "Provisional excavation allowance — final quantity pending verified site conditions and approved foundation design",
+          A4: "Provisional foundation work allowance — type, dimensions, depth and quantities pending soil investigation and structural design",
+          A5: "Foundation blinding concrete allowance — specification and quantity by approved structural design",
+          B1: "RCC columns and reinforcement — provisional quantity/cost allowance pending structural design",
+          B2: "RCC beams and reinforcement — provisional quantity/cost allowance pending structural design",
+          B3: "RCC floor/roof slabs and reinforcement — provisional quantity/cost allowance pending structural design",
+          B5: "Staircase structure and railing — provisional allowance pending approved structural design",
+          J6: "Sanitation system allowance — type and capacity subject to site conditions and current authority approval",
+          K4: "Rainwater management allowance — requirements and design to be confirmed with the competent local authority",
+        };
+        if (typeof item.sno === "string" && safeDescriptions[item.sno]) {
+          item.description = safeDescriptions[item.sno];
+        }
+      }
+      (costs as Record<string, unknown>).note =
+        "Indicative estimate only; confirm current supplier and contractor quotations. Foundation and structural quantities require site investigation and checked professional design; applicable approvals must be confirmed with the competent local authority.";
+      boq.optimizationTips = [
+        "Obtain comparable current local supplier and contractor quotations before procurement.",
+        "Keep foundation and structural allowances provisional until site investigation and checked design are complete.",
+        "Do not change structural scope or specifications without the responsible structural engineer's approval.",
+        "Confirm current permits, sanitation, and rainwater-management requirements with the competent local authority.",
+      ];
+    } catch (err) {
+      console.error("Invalid BOQ response:", err);
+      res.status(502).json({ error: "BOQ generation returned an invalid report. Please retry." });
+      return;
     }
 
     res.json({ uploadId, boq });
@@ -1086,85 +1147,92 @@ router.post("/:uploadId/structural", async (req, res) => {
   const area = record.plotWidth * record.plotLength;
   const soil = SOIL_DATA[record.soilType];
 
-  const prompt = `You are ArchAI — India's expert AI Structural Engineer. Generate a detailed structural design guidance report for this residential project. Reference IS codes throughout. Return VALID JSON only.
+  const prompt = `You are ArchAI preparing preliminary structural-design coordination guidance, not a structural engineer of record. Return VALID JSON only.
+
+SAFETY RULES:
+- Do not design or size structural members and do not provide structural calculations, reinforcement schedules, capacities, foundation type, bearing pressure, foundation depth, or footing dimensions from plot dimensions or an unverified soil label.
+- Do not infer seismic zone, zone factor, wind speed, or local design parameters from a region/state name. These must be checked against current authoritative site-specific maps and standards by the responsible structural engineer.
+- Do not claim local authority/by-law requirements. Current applicable codes, amendments, and approval requirements must be confirmed with the competent authority.
+- For every unavailable design value, return a clear statement that a site investigation and/or checked calculations by a licensed structural engineer are required. Never fill a schema field with a guessed value or generic typical size.
+- This report is not construction documentation. Use IS code references only as items for the engineer to verify, not as a claim of compliance.
 
 PROJECT:
 - Plot: ${record.plotWidth}×${record.plotLength} ft (${area} sqft) | Style: ${record.plotStyle}
-- Region: ${record.geoRegion} | Climate: ${record.climate}
-- Soil: ${soil?.label ?? "Standard"} | Foundation: ${soil?.foundation ?? "Isolated footing"} | Bearing: ${soil?.bearing ?? "Standard"}
-- Soil warnings: ${soil?.warnings.join("; ") ?? "None"}
+- User-entered region (not a verified design parameter): ${record.geoRegion} | Climate: ${record.climate}
+- User-entered soil description (unverified): ${soil?.label ?? "not provided"}
+- Site investigation status: no geotechnical report is available in this request.
 
-Return this JSON:
+Return this JSON. For design-dependent values, put the stated verification requirement rather than a numeric or prescriptive recommendation:
 {
   "systemRecommendation": {
-    "structuralSystem": "<RCC frame / load-bearing / hybrid — with reason>",
-    "concreteGrade": "<M20/M25/M30 — with justification>",
-    "steelGrade": "<Fe415/Fe500/Fe500D — with IS 1786 reference>",
-    "coverRequirement": "<nominal cover in mm — IS 456 exposure class for this region>"
+    "structuralSystem": "<system selection requires occupancy, spans, loads, site conditions, and engineer's design>",
+    "concreteGrade": "<to be specified by checked structural design>",
+    "steelGrade": "<to be specified by checked structural design>",
+    "coverRequirement": "<determine exposure class and cover from verified site conditions and applicable code>"
   },
   "foundationDesign": {
-    "type": "<foundation type>",
-    "depth": "<depth in ft/m>",
-    "size": "<approximate footing size for this plot>",
-    "concreteGrade": "<M20/M25>",
-    "reinforcement": "<bar size and spacing>",
-    "pccBlinding": "M10 PCC 75mm below footing — mandatory",
-    "soilImprovement": "<if required — lime stabilization / sand replacement / etc.>",
-    "specialPrecaution": "<specific to ${soil?.label ?? 'this soil'}>",
-    "isCode": "IS 1904:1986 + ${record.soilType === 'black_cotton' ? 'IS 2911 (Under-reamed piles)' : 'IS 1080:1985'}"
+    "type": "Determine only after geotechnical investigation and structural design",
+    "depth": "Requires site-specific geotechnical investigation and checked design; no depth can be inferred here",
+    "size": "Requires site-specific geotechnical investigation and checked design; no footing dimensions can be inferred here",
+    "concreteGrade": "To be specified by checked structural design",
+    "reinforcement": "To be designed and detailed by the responsible structural engineer",
+    "pccBlinding": "Specification and use to be determined by the approved structural design",
+    "soilImprovement": "Requires geotechnical investigation and engineering recommendation",
+    "specialPrecaution": "Verify actual soil profile, groundwater, and bearing parameters by site investigation",
+    "isCode": "Confirm current applicable geotechnical and foundation standards with the responsible engineer"
   },
   "columnDesign": {
-    "gridSpacing": "<recommended column spacing in metres>",
-    "sizeGPlus0": "<column size for ground floor — e.g. 230×300 mm>",
-    "sizeGPlus1": "<column size if going G+1 — e.g. 300×400 mm>",
-    "sizeGPlus2": "<column size if going G+2>",
-    "mainReinforcement": "<bar count and dia — e.g. 4-16mm + 2-12mm>",
-    "ties": "<tie bar and spacing per IS 13920 — e.g. 8mm @ 150mm c/c>",
-    "lapsplice": "<lap splice length — 50D recommended seismic>",
-    "isCode": "IS 456:2000 Cl. 26.5.3 + IS 13920:2016"
+    "gridSpacing": "Requires architectural spans, loads, and checked structural calculations",
+    "sizeGPlus0": "Requires checked structural calculations; no member size can be inferred here",
+    "sizeGPlus1": "Requires checked structural calculations; no member size can be inferred here",
+    "sizeGPlus2": "Requires checked structural calculations; no member size can be inferred here",
+    "mainReinforcement": "Requires checked structural calculations and detailing",
+    "ties": "Requires checked structural calculations and applicable ductile-detailing requirements",
+    "lapsplice": "Determine by the responsible engineer from the applicable design and detailing requirements",
+    "isCode": "Confirm current applicable standards and amendments with the responsible engineer"
   },
   "beamDesign": {
-    "mainBeamSpan": "<typical beam span from column grid>",
-    "mainBeamSize": "<depth × width in mm>",
-    "secondaryBeamSize": "<depth × width in mm>",
-    "topReinforcement": "<over support — bar dia and count>",
-    "bottomReinforcement": "<midspan — bar dia and count>",
-    "stirrups": "<dia and spacing — dense zone vs normal zone per IS 13920>",
-    "bendingMoment": "<estimated BM for typical beam — kNm>",
-    "shearForce": "<estimated SF at support — kN>",
-    "isCode": "IS 456:2000 Cl. 22 + IS 13920:2016 Cl. 6"
+    "mainBeamSpan": "Requires a verified structural grid and architectural spans",
+    "mainBeamSize": "Requires checked structural calculations; no member size can be inferred here",
+    "secondaryBeamSize": "Requires checked structural calculations; no member size can be inferred here",
+    "topReinforcement": "Requires checked structural calculations and detailing",
+    "bottomReinforcement": "Requires checked structural calculations and detailing",
+    "stirrups": "Requires checked structural calculations and applicable ductile-detailing requirements",
+    "bendingMoment": "Requires a defined structural model, loads, and checked calculations",
+    "shearForce": "Requires a defined structural model, loads, and checked calculations",
+    "isCode": "Confirm current applicable standards and amendments with the responsible engineer"
   },
   "slabDesign": {
-    "type": "<one-way / two-way based on aspect ratio>",
-    "thickness": "<slab thickness in mm>",
-    "mainBars": "<dia and spacing>",
-    "distributionBars": "<dia and spacing>",
-    "coverProvided": "<clear cover in mm>",
-    "cantileverCheck": "<if balcony/chajja — thickness and reinforcement>",
-    "isCode": "IS 456:2000 Cl. 24 (Deflection control)"
+    "type": "Determine from verified slab geometry and structural design",
+    "thickness": "Requires verified spans, loads, serviceability checks, and structural design",
+    "mainBars": "Requires checked structural calculations and detailing",
+    "distributionBars": "Requires checked structural calculations and detailing",
+    "coverProvided": "Determine from verified exposure conditions and applicable code",
+    "cantileverCheck": "Each cantilever requires project-specific structural analysis and detailing",
+    "isCode": "Confirm current applicable standards and amendments with the responsible engineer"
   },
   "seismicDesign": {
-    "zone": "<seismic zone for ${record.geoRegion} per IS 1893:2016>",
-    "zFactor": "<Z value>",
-    "importanceFactor": "<I = 1.0 for residential>",
-    "responseFactor": "<R = 5 for SMRF>",
-    "designPhilosophy": "<strong column - weak beam principle>",
-    "ductileDetailingRequired": "<Yes/No based on zone>",
-    "shearWallRequired": "<Yes/No based on height and zone>",
-    "isCode": "IS 1893:2016 + IS 13920:2016"
+    "zone": "Verify from the current authoritative seismic map for the exact site; do not infer from region",
+    "zFactor": "Requires verified site-specific seismic zone and current applicable standard",
+    "importanceFactor": "Determine from verified occupancy and current applicable standard",
+    "responseFactor": "Determine from the selected, designed lateral-force-resisting system",
+    "designPhilosophy": "To be selected and verified by the responsible structural engineer",
+    "ductileDetailingRequired": "Determine after verifying site-specific seismic parameters and the designed system",
+    "shearWallRequired": "Determine by project-specific analysis and checked design",
+    "isCode": "Confirm current applicable seismic and ductile-detailing standards and amendments"
   },
   "windDesign": {
-    "basicWindSpeed": "<Vb for this region in m/s per IS 875 Part 3>",
-    "designWindPressure": "<pz in kN/m²>",
-    "criticalElements": "<elements most affected — parapet, roof slab, cantilever>",
-    "isCode": "IS 875 Part 3:2015"
+    "basicWindSpeed": "Verify from the current authoritative wind map for the exact site",
+    "designWindPressure": "Requires verified site parameters, exposure, geometry, and checked calculations",
+    "criticalElements": "Identify by project-specific wind assessment",
+    "isCode": "Confirm current applicable wind standard and amendments"
   },
   "loadCalculations": {
-    "deadLoadSlab": "<kN/m² — slab self weight + finishes + waterproofing>",
-    "liveLoadFloor": "<kN/m² per IS 875 Part 2 for residential>",
-    "liveLoadRoof": "<kN/m²>",
-    "totalLoadOnTypicalColumn": "<kN estimate for this plot>",
-    "safetyFactor": "Load factors: 1.5 DL + 1.5 LL (IS 456 Cl. 18)"
+    "deadLoadSlab": "Requires the designed assembly and verified material specifications",
+    "liveLoadFloor": "Determine from verified occupancy and current applicable standard",
+    "liveLoadRoof": "Determine from use, access, and current applicable standard",
+    "totalLoadOnTypicalColumn": "Requires defined spans, storeys, loads, and checked structural analysis",
+    "safetyFactor": "Determine from governing load combinations in the current applicable standard"
   },
   "constructionQualityChecks": [
     { "stage": "<stage name>", "check": "<what to verify>", "tolerance": "<acceptable deviation>" },
@@ -1174,12 +1242,12 @@ Return this JSON:
     { "stage": "<stage name>", "check": "<what to verify>", "tolerance": "<acceptable deviation>" }
   ],
   "warnings": [
-    "<critical warning 1 — soil/foundation specific>",
-    "<warning 2 — seismic zone specific>",
-    "<warning 3 — material quality>",
-    "<warning 4 — construction supervision>"
+    "Obtain a site-specific geotechnical investigation before foundation design.",
+    "Verify the exact site's seismic and wind design parameters using current authoritative sources.",
+    "Structural member sizes, reinforcement, and material specifications require checked design.",
+    "Use qualified professional review and construction-stage supervision."
   ],
-  "disclaimer": "This structural report is for advisory and preliminary design guidance only. All structural drawings must be prepared and certified by a licensed Structural Engineer (RCC Designer) registered with the State Architects/Engineers Council. Municipal building permits require professionally certified structural drawings."
+   "disclaimer": "Preliminary coordination guidance only, not a structural design or construction document. Obtain site-specific investigation and project-specific design by a qualified structural engineer, and confirm current approval requirements with the competent authority."
 }`;
 
   try {
@@ -1187,9 +1255,151 @@ Return this JSON:
     let structural: Record<string, unknown>;
     try {
       const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-      structural = JSON.parse(jsonMatch ? jsonMatch[0] : rawText);
-    } catch {
-      structural = { error: "Structural report generation failed — please retry" };
+      const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : rawText) as unknown;
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error("Structural response was not a JSON object");
+      }
+      structural = parsed as Record<string, unknown>;
+      const sectionFields: Record<string, string[]> = {
+        systemRecommendation: ["structuralSystem", "concreteGrade", "steelGrade", "coverRequirement"],
+        foundationDesign: ["type", "depth", "size", "concreteGrade", "reinforcement", "pccBlinding", "soilImprovement", "specialPrecaution", "isCode"],
+        columnDesign: ["gridSpacing", "sizeGPlus0", "sizeGPlus1", "sizeGPlus2", "mainReinforcement", "ties", "lapsplice", "isCode"],
+        beamDesign: ["mainBeamSpan", "mainBeamSize", "secondaryBeamSize", "topReinforcement", "bottomReinforcement", "stirrups", "bendingMoment", "shearForce", "isCode"],
+        slabDesign: ["type", "thickness", "mainBars", "distributionBars", "coverProvided", "cantileverCheck", "isCode"],
+        seismicDesign: ["zone", "zFactor", "importanceFactor", "responseFactor", "designPhilosophy", "ductileDetailingRequired", "shearWallRequired", "isCode"],
+        windDesign: ["basicWindSpeed", "designWindPressure", "criticalElements", "isCode"],
+        loadCalculations: ["deadLoadSlab", "liveLoadFloor", "liveLoadRoof", "totalLoadOnTypicalColumn", "safetyFactor"],
+      };
+      const objectSections = Object.keys(sectionFields);
+      const section = (key: string) => structural[key] as Record<string, unknown>;
+      if (
+        objectSections.some((key) => {
+          const section = structural[key];
+          return !section || typeof section !== "object" || Array.isArray(section) ||
+            sectionFields[key].some((field) =>
+              !Object.hasOwn(section, field) || typeof (section as Record<string, unknown>)[field] !== "string",
+            );
+        }) ||
+        !Array.isArray(structural.constructionQualityChecks) ||
+        !(structural.constructionQualityChecks as unknown[]).every((check) =>
+          Boolean(check) && typeof check === "object" && !Array.isArray(check) &&
+          ["stage", "check", "tolerance"].every((field) =>
+            typeof (check as Record<string, unknown>)[field] === "string",
+          ),
+        ) ||
+        !Array.isArray(structural.warnings) ||
+        !(structural.warnings as unknown[]).every((warning) => typeof warning === "string") ||
+        typeof structural.disclaimer !== "string"
+      ) {
+        throw new Error("Structural response was missing required sections");
+      }
+      for (const [key, fields] of Object.entries(sectionFields)) {
+        const safeSection = section(key);
+        for (const field of Object.keys(safeSection)) {
+          if (!fields.includes(field)) delete safeSection[field];
+        }
+      }
+      for (const key of [
+        ...objectSections, "constructionQualityChecks", "warnings", "disclaimer",
+      ]) {
+        // Retain only the declared response schema; ignore provider-added fields.
+        if (!Object.hasOwn(structural, key)) throw new Error("Structural response was incomplete");
+      }
+      for (const key of Object.keys(structural)) {
+        if (![
+          ...objectSections, "constructionQualityChecks", "warnings", "disclaimer",
+        ].includes(key)) delete structural[key];
+      }
+
+      // Never pass AI-generated design values through as project-specific
+      // recommendations. These require verified site inputs and professional design.
+      Object.assign(section("systemRecommendation"), {
+        structuralSystem: "Requires verified project inputs and selection by the responsible structural engineer",
+        concreteGrade: "To be specified by checked structural design",
+        steelGrade: "To be specified by checked structural design",
+        coverRequirement: "Determine from verified exposure conditions and applicable code",
+      });
+      Object.assign(section("foundationDesign"), {
+        type: "Determine only after geotechnical investigation and structural design",
+        depth: "Requires site-specific geotechnical investigation and checked design; no depth can be inferred here",
+        size: "Requires site-specific geotechnical investigation and checked design; no footing dimensions can be inferred here",
+        concreteGrade: "To be specified by checked structural design",
+        reinforcement: "To be designed and detailed by the responsible structural engineer",
+        pccBlinding: "Specification and use to be determined by the approved structural design",
+        soilImprovement: "Requires geotechnical investigation and engineering recommendation",
+        specialPrecaution: "Verify actual soil profile, groundwater, and bearing parameters by site investigation",
+        isCode: "Confirm current applicable geotechnical and foundation standards with the responsible engineer",
+      });
+      Object.assign(section("columnDesign"), {
+        gridSpacing: "Requires architectural spans, loads, and checked structural calculations",
+        sizeGPlus0: "Requires checked structural calculations; no member size can be inferred here",
+        sizeGPlus1: "Requires checked structural calculations; no member size can be inferred here",
+        sizeGPlus2: "Requires checked structural calculations; no member size can be inferred here",
+        mainReinforcement: "Requires checked structural calculations and detailing",
+        ties: "Requires checked structural calculations and applicable ductile-detailing requirements",
+        lapsplice: "Determine by the responsible engineer from applicable design and detailing requirements",
+        isCode: "Confirm current applicable standards and amendments with the responsible engineer",
+      });
+      Object.assign(section("beamDesign"), {
+        mainBeamSpan: "Requires a verified structural grid and architectural spans",
+        mainBeamSize: "Requires checked structural calculations; no member size can be inferred here",
+        secondaryBeamSize: "Requires checked structural calculations; no member size can be inferred here",
+        topReinforcement: "Requires checked structural calculations and detailing",
+        bottomReinforcement: "Requires checked structural calculations and detailing",
+        stirrups: "Requires checked structural calculations and applicable ductile-detailing requirements",
+        bendingMoment: "Requires a defined structural model, loads, and checked calculations",
+        shearForce: "Requires a defined structural model, loads, and checked calculations",
+        isCode: "Confirm current applicable standards and amendments with the responsible engineer",
+      });
+      Object.assign(section("slabDesign"), {
+        type: "Determine from verified slab geometry and structural design",
+        thickness: "Requires verified spans, loads, serviceability checks, and structural design",
+        mainBars: "Requires checked structural calculations and detailing",
+        distributionBars: "Requires checked structural calculations and detailing",
+        coverProvided: "Determine from verified exposure conditions and applicable code",
+        cantileverCheck: "Each cantilever requires project-specific structural analysis and detailing",
+        isCode: "Confirm current applicable standards and amendments with the responsible engineer",
+      });
+      Object.assign(section("seismicDesign"), {
+        zone: "Verify from the current authoritative seismic map for the exact site; do not infer from region",
+        zFactor: "Requires verified site-specific seismic zone and current applicable standard",
+        importanceFactor: "Determine from verified occupancy and current applicable standard",
+        responseFactor: "Determine from the selected, designed lateral-force-resisting system",
+        ductileDetailingRequired: "Determine after verifying site-specific seismic parameters and the designed system",
+        shearWallRequired: "Determine by project-specific analysis and checked design",
+        isCode: "Confirm current applicable seismic and ductile-detailing standards and amendments",
+      });
+      Object.assign(section("windDesign"), {
+        basicWindSpeed: "Verify from the current authoritative wind map for the exact site",
+        designWindPressure: "Requires verified site parameters, exposure, geometry, and checked calculations",
+        criticalElements: "Identify by project-specific wind assessment",
+        isCode: "Confirm current applicable wind standard and amendments",
+      });
+      Object.assign(section("loadCalculations"), {
+        deadLoadSlab: "Requires the designed assembly and verified material specifications",
+        liveLoadFloor: "Determine from verified occupancy and current applicable standard",
+        liveLoadRoof: "Determine from use, access, and current applicable standard",
+        totalLoadOnTypicalColumn: "Requires defined spans, storeys, loads, and checked structural analysis",
+        safetyFactor: "Determine from governing load combinations in the current applicable standard",
+      });
+      structural.warnings = [
+        "Obtain a site-specific geotechnical investigation before foundation design.",
+        "Verify the exact site's seismic and wind design parameters using current authoritative sources.",
+        "Structural member sizes, reinforcement, and material specifications require checked design.",
+        "Use qualified professional review and construction-stage supervision.",
+      ];
+      structural.constructionQualityChecks = [
+        { stage: "Before design", check: "Obtain verified site survey and geotechnical investigation.", tolerance: "As specified by the qualified surveyor and geotechnical professional." },
+        { stage: "Design review", check: "Have the complete structural calculations and drawings checked by the responsible engineer.", tolerance: "As specified in the approved design and applicable standards." },
+        { stage: "Before excavation", check: "Confirm foundation setting-out against approved drawings and site conditions.", tolerance: "As specified in the approved drawings." },
+        { stage: "Construction", check: "Record material test results and engineer inspections at defined hold points.", tolerance: "As specified by the approved project quality plan." },
+        { stage: "Completion", check: "Resolve engineer's site observations and retain as-built records.", tolerance: "No unresolved safety-critical observations." },
+      ];
+      structural.disclaimer = "Preliminary coordination guidance only, not a structural design or construction document. Obtain a site-specific geotechnical investigation and project-specific calculations and drawings prepared and certified by a qualified structural engineer. Confirm current codes, amendments, and approval requirements with the competent authority.";
+    } catch (err) {
+      console.error("Invalid structural response:", err);
+      res.status(502).json({ error: "Structural report generation returned an invalid report. Please retry." });
+      return;
     }
 
     res.json({ uploadId, structural });
@@ -1198,113 +1408,5 @@ Return this JSON:
     res.status(500).json({ error: "Structural report failed" });
   }
 });
-
-// ─── FALLBACK ANALYSIS ─────────────────────────────────────────────────────
-function buildFallbackAnalysis(
-  record: { plotWidth: number; plotLength: number; plotStyle: string; geoRegion: string; climate: string; soilType: string },
-  template: { rooms: { name: string }[] },
-  soil: { label: string; foundation: string; depth: string; bearing: string; warnings: string[]; costImpact: string } | undefined,
-  area: number,
-  styleLabel: string,
-): Record<string, unknown> {
-  return {
-    spaceScore: 78,
-    vastuScore: 72,
-    lightScore: 80,
-    sustainabilityScore: 70,
-    structuralScore: 82,
-    plotSummary: `Your ${record.plotWidth}×${record.plotLength} ft plot in ${record.geoRegion} offers excellent potential for a ${styleLabel} home with ${template.rooms.length} rooms. ${soil ? `The ${soil.label} will require ${soil.foundation}, which adds ${soil.costImpact} to standard costs.` : ""} The ${record.climate} climate calls for careful orientation and passive design strategies.`,
-    insights: [
-      `${area} sqft plot provides ${Math.round(area * 0.65)} sqft net built-up area after setbacks — efficient planning is key.`,
-      `${record.climate} climate: orient longest axis E-W, add chajjas on south windows, avoid west glazing.`,
-      soil ? `${soil.label}: ${soil.warnings[0] ?? "Engage a geotechnical engineer before finalising foundations."}` : "Conduct soil test before finalising foundation design.",
-      "Vastu-optimal entrance from North or East; kitchen in South-East (Agni corner); master bedroom in South-West.",
-      "Passive cooling potential: add 4-ft verandah on south, central courtyard for stack ventilation.",
-    ],
-    structuralReport: {
-      recommendedSystem: "RCC Frame with M20 concrete and Fe415 TMT steel",
-      columnGrid: "3.5m × 4.0m grid with 230×300mm columns (G+1)",
-      beamSizes: "Main beam 230×450mm; secondary 230×300mm",
-      slabThickness: "125mm two-way slab for typical bays",
-      foundationDetail: soil ? `${soil.foundation} at ${soil.depth} — mandatory for ${soil.label}` : "Isolated RCC footing at 4ft depth",
-      seismicDesign: `IS 1893:2016 — ductile detailing per IS 13920 for ${record.geoRegion}`,
-      steelGrade: "Fe415 (IS 1786) for all reinforcement",
-      warnings: soil?.warnings.slice(0, 2) ?? ["Engage structural engineer before commencing foundation work"],
-      engineerNote: "Structural drawings must be signed by a licensed Structural Engineer before municipal approval.",
-    },
-    mepReport: {
-      electrical: {
-        connectedLoad: `${Math.round(template.rooms.length * 1.2)} kW estimated total`,
-        serviceEntrance: template.rooms.length > 6 ? "3-phase 63A supply" : "1-phase 40A supply",
-        circuits: ["Lighting: 6A MCB per floor", "Power: 16A MCB per room group", "Kitchen: 20A dedicated", "AC: 25A RCBO per unit"],
-        solarPotential: `${Math.round(record.plotWidth * record.plotLength * 0.01)} kWp — estimated ${Math.round(record.plotWidth * record.plotLength * 0.04)} units/day`,
-        earthingType: "Pipe earthing per IS 3043, < 5Ω resistance",
-      },
-      plumbing: {
-        waterDemand: `${template.rooms.length * 135 * 4} litres/day (IS 1172 estimate)`,
-        storageTank: `${Math.round(template.rooms.length * 2 * 500)}L overhead HDPE tank`,
-        groundSump: `${Math.round(area * 0.3)} litre underground sump`,
-        drainagePipe: "100mm PVC soil pipe, 1:40 slope; 50mm branch drains",
-        sanitationType: area > 2000 ? "STP recommended" : "Septic tank + soak pit per IS 2470",
-      },
-      hvac: {
-        coolingLoad: `${Math.round(area * 0.65 / 140)} TR total AC requirement`,
-        passiveStrategies: ["Orient longest axis E-W to minimize east/west solar gain", "Add 4ft chajja on south-facing windows", "Use 230mm brick external walls for thermal mass"],
-        ventilationNote: "Cross-ventilation possible with N-S windows; mechanical exhaust in bathrooms and kitchen.",
-      },
-    },
-    codeCompliance: {
-      coverageAllowed: "60% ground coverage typical for this region",
-      estimatedCoverage: `${Math.round((area * 0.6) / area * 100)}% — within limits`,
-      farFsi: "FAR 1.5–2.0 typical for residential zone",
-      setbacks: "Front: 2m min; Side: 1m min; Rear: 1.5m min (verify with local authority)",
-      heightLimit: "G+1 (6m) without lift; G+3 (11m) requires fire NOC",
-      parkingRequired: "1 ECS (2.5×5.5m) per residential unit",
-      rainwaterHarvesting: area > 200 ? "Mandatory — provide recharge pit or tank" : "Recommended",
-      reraNote: area > 500 ? "RERA registration required if selling/renting multiple units" : "Not applicable for single unit",
-    },
-    boqSummary: {
-      plotAreaSqFt: area,
-      builtUpAreaSqFt: Math.round(area * 0.65),
-      estimatedCostRange: `₹${Math.round(area * 0.65 * 1500 / 100000)} lakh – ₹${Math.round(area * 0.65 * 2000 / 100000)} lakh`,
-      majorItems: [
-        { item: "Cement OPC 53", quantity: `${Math.round(area * 0.4)} bags`, rate: "₹400/bag", amount: `₹${Math.round(area * 0.4 * 400).toLocaleString("en-IN")}` },
-        { item: "Steel TMT Fe415", quantity: `${(area * 0.0025).toFixed(1)} MT`, rate: "₹62,000/MT", amount: `₹${Math.round(area * 0.0025 * 62000).toLocaleString("en-IN")}` },
-        { item: "Brick / AAC Block", quantity: `${Math.round(area * 9)} nos`, rate: "₹8/nos", amount: `₹${Math.round(area * 9 * 8).toLocaleString("en-IN")}` },
-        { item: "Sand (M-Sand)", quantity: `${Math.round(area * 0.5)} cft`, rate: "₹38/cft", amount: `₹${Math.round(area * 0.5 * 38).toLocaleString("en-IN")}` },
-        { item: "Aggregate 20mm", quantity: `${Math.round(area * 0.4)} cft`, rate: "₹30/cft", amount: `₹${Math.round(area * 0.4 * 30).toLocaleString("en-IN")}` },
-        { item: "Electrical", quantity: "Lump sum", rate: "-", amount: `₹${Math.round(area * 65 * 0.65).toLocaleString("en-IN")}` },
-        { item: "Plumbing & Sanitation", quantity: "Lump sum", rate: "-", amount: `₹${Math.round(area * 50 * 0.65).toLocaleString("en-IN")}` },
-        { item: "Flooring (vitrified)", quantity: `${Math.round(area * 0.55)} sqft`, rate: "₹85/sqft", amount: `₹${Math.round(area * 0.55 * 85).toLocaleString("en-IN")}` },
-        { item: "Doors & Windows", quantity: `${Math.round(template.rooms.length * 1.5)} units`, rate: "-", amount: `₹${Math.round(template.rooms.length * 1.5 * 15000).toLocaleString("en-IN")}` },
-        { item: "Painting", quantity: `${Math.round(area * 0.65 * 2.5)} sqft`, rate: "₹25/sqft", amount: `₹${Math.round(area * 0.65 * 2.5 * 25).toLocaleString("en-IN")}` },
-      ],
-    },
-    alternatives: [
-      { name: "Open-Plan Living", description: `Merge living, dining, and kitchen into one grand 28–35 sqft zone. Perfect for the ${record.plotWidth}ft frontage — creates visual width and allows social family interaction.`, benefit: "30% more perceived space", vastuRating: "Good", costChange: "Similar" },
-      { name: "Central Courtyard", description: "Add a 10×10 ft open-to-sky central courtyard for natural cross-ventilation and light. Traditional and highly effective for Indian climate.", benefit: "Natural cooling all year", vastuRating: "Excellent", costChange: "+8%" },
-      { name: "Double-Storey Optimized", description: "Social spaces ground floor, all bedrooms first floor — maximizes privacy. Reduces footprint by 40% and allows larger garden.", benefit: "More green space", vastuRating: "Good", costChange: "+12%" },
-    ],
-    proTips: [
-      `For ${record.plotWidth}ft frontage, keep the entrance on the shorter side and run rooms lengthwise for better proportions (ideal room width: ${Math.round(record.plotWidth * 0.4)}–${Math.round(record.plotWidth * 0.55)} ft).`,
-      `Orient main living room and master bedroom windows to face East for morning sun — avoid west glazing in ${record.climate} climate.`,
-      soil ? `Foundation: Tell your contractor — ${soil.foundation} at ${soil.depth}. Use ${soil.bearing} bearing capacity for footing design. ${soil.warnings[0] ?? ""}` : "Conduct plate load test before finalising footing size.",
-      "Run all electrical conduits and plumbing rough-in BEFORE plastering — saves 40% rework cost. Mark DB location near entrance.",
-      `AAC blocks for internal walls (₹55/block) save 20% vs red brick and reduce dead load by 30% — ideal for ${record.climate} climate.`,
-      "Spend on: Foundation (no compromise), waterproofing (APP membrane), and electrical MCBs (Havells/Legrand). Save on: ceiling finish, internal paint brand, tap fittings.",
-    ],
-    vastuNotes: `For this ${record.plotWidth}×${record.plotLength} ft plot in ${record.geoRegion}: Main entrance preferred on North, East, or NE side. Kitchen strictly in SE (Agni corner) with stove on east wall and sink on north wall. Master bedroom in SW (maximum stability and sleep quality). Puja/prayer room in NE corner of ground floor. Staircase on South or SW side with clockwise ascent. Keep centre of home (Brahmasthan) open — avoid columns or toilets at the exact centre. Underground sump in NE; overhead tank in SW or West.`,
-    materialRec: `For ${record.climate} climate: Structure — M20 RCC with Fe415 TMT. Walls — 230mm fly-ash brick (exterior) + 115mm AAC block (interior, ₹55/block). Roof — 125mm RCC flat slab + APP waterproofing membrane + brick bat coba screed. Flooring — 800×800mm vitrified tile (₹85–150/sqft). Windows — powder-coated aluminium sliding (₹450–550/sqft) with MS grille. External paint — Berger WeatherCoat or Asian WeatherProof (2 coats, ₹180/litre).`,
-    foundationNote: soil
-      ? `Contractor instruction: Construct ${soil.foundation} to a depth of ${soil.depth} in ${soil.label} — do not reduce this depth under any circumstances; use M20 concrete minimum with 50mm clear cover.`
-      : "Engage a licensed structural engineer to certify foundation design before excavation commences.",
-    sustainabilityTips: [
-      `Orient building longest side E-W — reduces cooling load by 25–35% in ${record.climate} climate.`,
-      `Rainwater harvesting: install 3,000L tank and two recharge pits (1m dia × 2m deep) — mandatory for ${area > 200 ? "this plot size" : "future compliance"}.`,
-      `Solar PV: ${Math.round(area * 0.05)} kWp system (${Math.round(area * 0.3)} sqft roof area) — saves ₹2,500–3,500/month in electricity bills.`,
-      "Use fly-ash bricks (uses industrial waste, 30% lower embodied energy) and M-Sand (no river mining) for sustainable construction.",
-    ],
-  };
-}
 
 export default router;

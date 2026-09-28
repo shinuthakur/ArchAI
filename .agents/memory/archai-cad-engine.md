@@ -20,3 +20,9 @@ Interpret explicit ground/first-floor room labels as level-separated zones. Do n
 **Why:** Existing templates include two-storey layouts, open courtyards and overlapping concept zones; blanket overlap rejection silently breaks legitimate project exports.
 
 **How to apply:** Keep floor-specific plans separate, preserve floor labels in schedules, and avoid claiming total room area equals footprint or coverage.
+
+Keep the PDF's illustrative budget consistent with the project's existing plot-area cost model, not dependent on an optional AI BOQ. Never represent its category percentages as measured construction quantities or current local quotations.
+
+**Why:** A missing AI analysis previously made the PDF say cost was unavailable even when the app already calculated a budget. Older fallback BOQ items also suggested unverified material amounts and dated market rates.
+
+**How to apply:** Use the project cost estimate when available; for demonstration exports without one, use the same disclosed illustrative pricing basis. Label the result preliminary and leave measured BOQ take-offs to verified plans and local rates.

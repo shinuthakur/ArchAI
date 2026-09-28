@@ -758,6 +758,7 @@ export default function Preview() {
         analysisData: analysisData ?? null,
         plotScan: storedPlotScan,
         projectContext: cadContext,
+        costEstimate: data.costEstimate ?? null,
       });
     } catch (error) {
       setCadError(error instanceof Error ? error.message : "Could not generate the drawing set. Please check the room layout and try again.");

@@ -13,6 +13,8 @@ const fields: { name: keyof CADProjectContext; label: string; hint: string }[] =
   { name: "foundation", label: "Soil report and foundation information", hint: "e.g. verified bearing value or designed foundation reference" },
   { name: "electrical", label: "Electrical schedule", hint: "e.g. service entrance, load and circuit schedule" },
   { name: "plumbing", label: "Water and drainage schedule", hint: "e.g. water source, fixtures and drain invert levels" },
+  { name: "sewage", label: "Sewage / sewer connection", hint: "e.g. sewer connection, inspection chambers, invert levels" },
+  { name: "roof", label: "Roof design information", hint: "e.g. roof material, slope, outlets and rainwater discharge" },
 ];
 
 export function CADContextDialog({

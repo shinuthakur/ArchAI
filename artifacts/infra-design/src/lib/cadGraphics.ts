@@ -162,3 +162,83 @@ export function drawFacadeCoordination(doc: jsPDF, frame: Frame, envelopeWidthFt
   label(doc, "GROUND DATUM: TBD", frame.x + 5, frame.y + frame.height - 4, 5, muted);
   label(doc, "NTS / NO SETBACK, ASSEMBLY OR OPENING INFORMATION", frame.x + frame.width - 5, frame.y + frame.height - 4, 5, muted, "right");
 }
+
+/** A symbolic assembly study, not a location, size or reinforcement specification. */
+export function drawStructuralSection(doc: jsPDF, frame: Frame) {
+  const center = frame.x + frame.width / 2;
+  const grade = frame.y + frame.height - 19;
+  doc.setFillColor(248, 249, 251);
+  doc.rect(frame.x, frame.y, frame.width, frame.height, "F");
+  label(doc, "BEAM / PILLAR / FOUNDATION ASSEMBLY — SYMBOLIC, NTS", frame.x + 5, frame.y + 8, 7, blue);
+  stroke(doc, muted, 0.35);
+  doc.setLineDashPattern([2, 1], 0);
+  doc.line(frame.x + 8, grade, frame.x + frame.width - 8, grade);
+  doc.setLineDashPattern([], 0);
+  label(doc, "GRADE / FFL: TBD", frame.x + 8, grade + 6, 5.5, muted);
+  stroke(doc, ink, 0.65);
+  doc.rect(center - 41, frame.y + 30, 82, 6);
+  doc.rect(center - 5, frame.y + 36, 10, grade + 3 - (frame.y + 36));
+  doc.rect(center - 22, grade + 3, 44, 8);
+  label(doc, "BEAM: GRID / SECTION / REBAR TBD", center + 48, frame.y + 35, 5.4, ink);
+  label(doc, "PILLAR: POSITION / LOAD / REBAR TBD", center + 10, frame.y + 57, 5.4, ink);
+  label(doc, "FOOTING: SIZE / DEPTH / BEARING TBD", center + 27, grade + 9, 5.4, ink);
+  label(doc, "Illustrates element relationships only; no members have been located or sized.", frame.x + 5, frame.y + frame.height - 3, 5, muted);
+}
+
+/** Diagram of roof design inputs based on the supplied room envelope, not a designed roof. */
+export function drawRoofStudy(doc: jsPDF, rooms: CADRoom[], frame: Frame, roofNote?: string) {
+  const b = boundsOf(rooms);
+  const w = b.maxX - b.minX;
+  const h = b.maxY - b.minY;
+  const scale = Math.min((frame.width - 38) / w, (frame.height - 43) / h);
+  const left = frame.x + (frame.width - w * scale) / 2;
+  const top = frame.y + 20 + (frame.height - 43 - h * scale) / 2;
+  doc.setFillColor(248, 249, 251);
+  doc.rect(frame.x, frame.y, frame.width, frame.height, "F");
+  label(doc, "ROOM-ENVELOPE PROJECTION / NOT A ROOF EDGE", frame.x + 5, frame.y + 8, 6, blue);
+  stroke(doc, ink, 0.5);
+  doc.setLineDashPattern([2, 1.5], 0);
+  doc.rect(left, top, w * scale, h * scale);
+  doc.setLineDashPattern([], 0);
+  label(doc, roofNote ? "ROOF BRIEF PROVIDED / GEOMETRY UNCONFIRMED" : "ROOF FORM / SLOPE / OUTLETS: TBD",
+    left + w * scale / 2, top + h * scale / 2 - 4, 7, ink, "center");
+  if (roofNote) {
+    doc.setTextColor(...muted);
+    doc.setFontSize(6);
+    doc.text(roofNote.slice(0, 115), left + w * scale / 2, top + h * scale / 2 + 3,
+      { align: "center", maxWidth: w * scale - 12 });
+  }
+  dimension(doc, left, top - 5, left + w * scale, top - 5, `${w.toFixed(2)} ft room envelope`);
+  dimension(doc, left - 6, top, left - 6, top + h * scale, `${h.toFixed(2)} ft`, true);
+  label(doc, "NTS / EAVES, PARAPET, DRAINAGE & STRUCTURAL SLAB NOT LOCATED", frame.x + 5, frame.y + frame.height - 3, 5, muted);
+}
+
+/** Topology only: the graph contains no pipe routes, gradients or connection locations. */
+export function drawSewageFlow(doc: jsPDF, rooms: CADRoom[], frame: Frame) {
+  const wet = rooms.filter(room => /bath|toilet|wash|wc|shower|utility|kitchen/i.test(room.name));
+  doc.setFillColor(248, 249, 251);
+  doc.rect(frame.x, frame.y, frame.width, frame.height, "F");
+  label(doc, "SANITARY CONNECTION LOGIC / NOT A ROUTING DRAWING", frame.x + 5, frame.y + 9, 7, blue);
+  const stages = [
+    wet.length ? `${wet.length} wet / kitchen room(s)` : "Fixture source: TBD",
+    "TRAP / STACK: TBD",
+    "INSPECTION: TBD",
+    "OUTFALL: TBD",
+  ];
+  const gap = 5;
+  const boxW = (frame.width - 18 - 3 * gap) / 4;
+  const y = frame.y + 28;
+  stages.forEach((text, i) => {
+    const x = frame.x + 9 + i * (boxW + gap);
+    stroke(doc, i === 0 ? blue : muted, 0.4);
+    doc.rect(x, y, boxW, 22);
+    label(doc, text, x + boxW / 2, y + 12, 5.5, ink, "center");
+    if (i < 3) {
+      stroke(doc, blue, 0.4);
+      doc.line(x + boxW + 1, y + 11, x + boxW + gap - 1, y + 11);
+    }
+  });
+  label(doc, wet.length ? `Room names: ${wet.slice(0, 5).map(room => room.name).join(", ")}${wet.length > 5 ? " …" : ""}` : "No named wet or kitchen rooms supplied.",
+    frame.x + 6, frame.y + frame.height - 10, 5.7, muted);
+  label(doc, "Pipe sizes, slopes, invert levels and sewer/septic choice require project data.", frame.x + 6, frame.y + frame.height - 5, 5.7, muted);
+}

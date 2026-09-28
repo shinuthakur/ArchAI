@@ -5,7 +5,7 @@
  * or engineering design is implied.
  */
 import jsPDF from "jspdf";
-import { drawFacadeCoordination, drawRoofStudy, drawRoomDiagram, drawSectionDiagram, drawSewageFlow, drawStructuralSection } from "./cadGraphics";
+import { drawConceptElevations, drawRoofStudy, drawRoomDiagram, drawSectionDiagram, drawServiceStudy, drawSewageFlow, drawStructuralGridStudy, drawStructuralSection } from "./cadGraphics";
 
 export type CADProjectContext = {
   sitePlanning: string;
@@ -336,6 +336,9 @@ export function generateCADReport(opts: CADReportOptions): void {
   }
   const groundRooms = template.rooms.filter(room => roomLevel(room) === "G");
   const firstRooms = template.rooms.filter(room => roomLevel(room) === "F1");
+  if (!groundRooms.length) {
+    throw new Error("CAD export needs at least one ground-floor room to establish the site and drawing-set envelope.");
+  }
   const hasFirstFloor = firstRooms.length > 0;
   const roomBounds = groundRooms.reduce((bounds, room) => ({
     minX: Math.min(bounds.minX, room.x),
@@ -417,14 +420,14 @@ export function generateCADReport(opts: CADReportOptions): void {
     ["A-003", "Project room layout concept"],
     ["A-004", "Room & opening coordination schedule"],
     ["A-005", hasFirstFloor ? "First-floor room layout — schematic" : "Facade study — vertical information pending"],
-    ["A-006", "Building section & level data register"],
-    ["S-001", "Beam / pillar grid coordination"],
-    ["S-002", "Foundation / beam / pillar assembly study"],
-    ["E-001", "Electrical room-zone coordination"],
-    ["P-001", "Plumbing / wet-zone coordination"],
+    ["A-006", "Front / side elevations & section study"],
+    ["S-001", "Beam / pillar reference grid study"],
+    ["S-002", "Foundation plan / assembly study"],
+    ["E-001", "Electrical service connection study"],
+    ["P-001", "Plumbing / wet-zone connection study"],
     ["D-001", "Sewage / drainage connection concept"],
     ["R-001", "Roof planning / drainage inputs"],
-    ["M-001", "Climate / HVAC inputs — not engineered"],
+    ["M-001", "Ventilation / HVAC zone study"],
     ["G-001", "Project budget & verification checklist"],
   ];
   indexRows.forEach(([number, title], index) => {
@@ -452,8 +455,17 @@ export function generateCADReport(opts: CADReportOptions): void {
   const siteLeft = siteX + (siteMaxW - siteW) / 2;
   const siteTop = siteY + (siteMaxH - siteH) / 2;
   rect(doc, siteLeft, siteTop, siteW, siteH, COLOR.light, COLOR.ink, 0.6);
+  const envelopeX = siteLeft + roomBounds.minX * siteScale;
+  const envelopeY = siteTop + roomBounds.minY * siteScale;
+  setStroke(doc, COLOR.blue, 0.5);
+  doc.setLineDashPattern([1.5, 1], 0);
+  doc.rect(envelopeX, envelopeY, layoutWidth * siteScale, layoutLength * siteScale);
+  doc.setLineDashPattern([], 0);
+  setText(doc, 5.5, COLOR.blue, true);
+  doc.text("ROOM ENVELOPE", envelopeX + layoutWidth * siteScale / 2,
+    envelopeY + layoutLength * siteScale / 2, { align: "center", maxWidth: layoutWidth * siteScale - 2 });
   setText(doc, 5, COLOR.muted, true);
-  doc.text("DIMENSION ENVELOPE / NOT A SURVEYED BOUNDARY", siteLeft + siteW / 2, siteTop + 8, { align: "center", maxWidth: siteW - 2 });
+  doc.text("PLOT DIMENSIONS / NOT A SURVEYED BOUNDARY", siteLeft + siteW / 2, siteTop + 8, { align: "center", maxWidth: siteW - 2 });
   if (cardinalRoad) {
     setText(doc, 6, COLOR.blue, true);
     doc.text(`SCAN ROAD FACING: ${cardinalRoad.toUpperCase()}`, 30, 188, { maxWidth: 105 });
@@ -479,7 +491,7 @@ export function generateCADReport(opts: CADReportOptions): void {
     ["East side", plotScanData?.surroundings?.east ?? "Not provided"],
     ["West side", plotScanData?.surroundings?.west ?? "Not provided"],
     ["Setbacks / FAR", supplied(projectContext?.sitePlanning) || (compliance?.setbacks ? `AI note: ${compliance.setbacks}` : "Confirm with local authority")],
-    ["Building placement", "Not located on plot"],
+    ["Room coordinates", "Dashed envelope from template; not a footprint or setback"],
   ];
   siteData.forEach(([key, value], index) => {
     const y = 44 + index * 18;
@@ -488,19 +500,19 @@ export function generateCADReport(opts: CADReportOptions): void {
     wrapped(doc, value, 145, y + 5, 53, 5.7);
     if (index < siteData.length - 1) rule(doc, 145, y + 11, 198, y + 11, COLOR.light, 0.3);
   });
-  statusBox(doc, "SURVEY / PLANNING COORDINATION", "Rectangle is the dimension envelope, not a surveyed shape or setback. Verify corner coordinates, ground levels, road width, adjoining conditions and applicable authority rules before setting out the building.", 222);
+  statusBox(doc, "SURVEY / PLANNING COORDINATION", "The dashed room envelope uses template coordinates; it is not a wall or approved footprint. Verify plot corners, orientation, setbacks, ground levels, road width and authority rules before setting out.", 222);
   titleBlock(doc, "Site Plan — Plot / Context Inputs", "02/14", template.name, template.plotWidth, template.plotLength, date);
 
   // Sheet 03 — dynamic plan from the provided room geometry.
   addSheet(doc, "PROJECT ROOM LAYOUT — SCHEMATIC", "03/14", template.name, template.plotWidth, template.plotLength, date);
-  const planScale = drawRoomDiagram(doc, groundRooms, template.rooms, { x: 23, y: 33, width: 164, height: 173 });
+  const planScale = drawRoomDiagram(doc, groundRooms, template.rooms, { x: 23, y: 33, width: 164, height: 173 }, "architectural");
   setText(doc, 6.5, COLOR.navy, true);
   doc.text(`Room-layout envelope: ${layoutWidth.toFixed(2)} × ${layoutLength.toFixed(2)} ft`, PAGE.margin, 220);
   setText(doc, 5.8, COLOR.muted);
-  doc.text("Room locations and dimensions follow supplied coordinates. Boundaries are schematic; no wall build-up, openings or structural grid is specified.", PAGE.margin, 227, { maxWidth: PAGE.width - PAGE.margin * 2 });
+  doc.text("Room zones follow supplied coordinates. Blue ticks and arcs show opening ideas only; no wall, door swing, window size or circulation is verified.", PAGE.margin, 227, { maxWidth: PAGE.width - PAGE.margin * 2 });
   graphicScale(doc, PAGE.margin, 240, planScale);
   setText(doc, 5.8, COLOR.muted);
-  doc.text("Furniture, doors, windows, levels and section locations are not provided.", 65, 242);
+  doc.text("Opening, level and section locations must be verified.", 65, 242);
   if (overlappingZones.length) {
     setText(doc, 5.8, COLOR.amber);
     doc.text(`${overlappingZones.length} same-level zone overlap(s) need coordination; areas are not net built-up area.`, PAGE.margin, 250);
@@ -548,7 +560,7 @@ export function generateCADReport(opts: CADReportOptions): void {
     }), { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity });
     const upperWidth = upperBounds.maxX - upperBounds.minX;
     const upperLength = upperBounds.maxY - upperBounds.minY;
-    const upperScale = drawRoomDiagram(doc, firstRooms, template.rooms, { x: 23, y: 33, width: 164, height: 173 });
+    const upperScale = drawRoomDiagram(doc, firstRooms, template.rooms, { x: 23, y: 33, width: 164, height: 173 }, "architectural");
     setText(doc, 6.5, COLOR.navy, true);
     doc.text(`F1 room-layout envelope: ${upperWidth.toFixed(2)} × ${upperLength.toFixed(2)} ft`, PAGE.margin, 220);
     graphicScale(doc, PAGE.margin, 239, upperScale);
@@ -557,8 +569,8 @@ export function generateCADReport(opts: CADReportOptions): void {
       { maxWidth: PAGE.width - PAGE.margin * 2 });
     statusBox(doc, "NOT A CONSTRUCTION FLOOR PLAN", "The [F1] labels supply room zones but no structural slab, facade, opening or roof detail. Dimensions are template input, not a measured building survey.", 242);
   } else {
-    drawFacadeCoordination(doc, { x: PAGE.margin, y: 34, width: PAGE.width - PAGE.margin * 2, height: 160 },
-      layoutWidth, template.style);
+    drawConceptElevations(doc, { x: PAGE.margin, y: 34, width: PAGE.width - PAGE.margin * 2, height: 160 },
+      layoutWidth, hasFirstFloor, template.style);
     statusBox(doc, "FACADE DATA TO COMPLETE", [projectContext?.floorLevels, projectContext?.openings, projectContext?.facade].some(Boolean)
       ? `Provided context: ${[projectContext?.floorLevels, projectContext?.openings, projectContext?.facade].filter(Boolean).join("; ").slice(0, 260)}. Verify before drafting measured elevation geometry.`
       : "Provide intended storeys, surveyed ground datum, floor/ceiling levels, opening schedule, facade brief, materials and orientation to turn this coordination diagram into a measured elevation.", 208);
@@ -566,34 +578,24 @@ export function generateCADReport(opts: CADReportOptions): void {
   titleBlock(doc, hasFirstFloor ? "First-floor Room Layout — Schematic" : "Facade Study — Vertical Data Not Provided",
     "05/14", template.name, template.plotWidth, template.plotLength, date);
 
-  // Sheet 06 — graphic section + dimensioned data register. No heights are invented.
-  addSheet(doc, "BUILDING SECTION — LEVEL COORDINATION", "06/14", template.name, template.plotWidth, template.plotLength, date);
-  drawSectionDiagram(doc, { x: PAGE.margin, y: 32, width: PAGE.width - PAGE.margin * 2, height: 116 },
+  // Sheet 06 — visible facade studies and section, without invented construction dimensions.
+  addSheet(doc, "FRONT / SIDE ELEVATIONS & SECTION STUDY", "06/14", template.name, template.plotWidth, template.plotLength, date);
+  drawConceptElevations(doc, { x: PAGE.margin, y: 29, width: PAGE.width - PAGE.margin * 2, height: 106 },
+    layoutWidth, hasFirstFloor, template.style);
+  sectionTitle(doc, "LONGITUDINAL SECTION STUDY — NTS", PAGE.margin, 144);
+  drawSectionDiagram(doc, { x: PAGE.margin, y: 148, width: PAGE.width - PAGE.margin * 2, height: 78 },
     hasFirstFloor, template.name);
-  const verticalInputs: [string, string][] = [
-    ["Storeys / roof form", hasFirstFloor ? "G + F1 room labels supplied; roof form unverified" : "Not supplied"],
-    ["Finished floor and ground levels", supplied(projectContext?.floorLevels) || "Not surveyed / not supplied"],
-    ["Room clear heights", template.rooms.some(room => room.height && room.height > 0)
-      ? template.rooms.filter(room => room.height && room.height > 0)
-        .map(room => `${room.name}: ${room.height} ft (input)`).join("; ") : "Not supplied"],
-    ["Floor-to-floor, roof / openings", supplied(projectContext?.openings) || "TBD - measured heights, assemblies and opening schedule needed"],
-    ["Section cut / facade materials", supplied(projectContext?.facade) || "TBD - section location and material specifications needed"],
-  ];
-  sectionTitle(doc, "VERTICAL DATA REGISTER", PAGE.margin, 159);
-  verticalInputs.forEach(([label, value], index) => {
-    const y = 166 + index * 14;
-    rect(doc, PAGE.margin, y, PAGE.width - PAGE.margin * 2, 12, index % 2 === 0 ? COLOR.light : COLOR.white, COLOR.line, 0.15);
-    setText(doc, 6, COLOR.ink, true);
-    doc.text(label, PAGE.margin + 3, y + 5);
-    wrapped(doc, value, PAGE.margin + 70, y + 5, 110, 5.8, COLOR.muted);
-  });
-  statusBox(doc, "SECTION COMPLETION ITEMS", "Confirm ground and finished-floor datums, storey and roof levels, facade assemblies, opening heads/sills and structural details. The section graphic shows level relationships only; its vertical proportions are NTS.", 239);
-  titleBlock(doc, "Building Section — Level Coordination", "06/14", template.name, template.plotWidth, template.plotLength, date);
+  wrapped(doc, [supplied(projectContext?.floorLevels), supplied(projectContext?.openings),
+    supplied(projectContext?.facade)].filter(Boolean).join("  |  ") ||
+    "Levels, facade finishes and opening schedule not provided. Elevation motifs follow the selected style only.",
+    PAGE.margin, 233, 184, 5.5, COLOR.muted);
+  statusBox(doc, "ELEVATION / SECTION ITEMS TO COMPLETE", "Confirm facade orientation, surveyed levels, roof assembly, window and door positions, facade materials and section cut. Style studies are not measured building elevations.", 239);
+  titleBlock(doc, "Elevations & Section Study", "06/14", template.name, template.plotWidth, template.plotLength, date);
 
   // Sheet 07 — spatial basis for structural grid coordination, without fabricated columns.
-  addSheet(doc, "BEAM / PILLAR GRID COORDINATION", "07/14", template.name, template.plotWidth, template.plotLength, date);
-  drawRoomDiagram(doc, groundRooms, template.rooms, { x: 23, y: 29, width: 164, height: 116 });
-  wrapped(doc, "Room boundaries are available for grid coordination; beam and pillar locations are not derivable from them. No load paths or member sizes are claimed.", PAGE.margin, 150, 185, 6);
+  addSheet(doc, "BEAM / PILLAR REFERENCE GRID STUDY", "07/14", template.name, template.plotWidth, template.plotLength, date);
+  drawStructuralGridStudy(doc, groundRooms, { x: 23, y: 29, width: 164, height: 116 });
+  wrapped(doc, "Dashed axes follow supplied room edges as coordination references only. Intersections do not designate pillars, beams or footings; engineering positions and load paths are unknown.", PAGE.margin, 150, 185, 6);
   const structuralInputs: [string, string][] = [
     ["Structural system", structural?.recommendedSystem ?? recommendations?.structural?.join("; ") ?? "Not supplied"],
     ["Column / beam grid", supplied(projectContext?.structure) || (structural?.columnGrid ? `AI note: ${structural.columnGrid}` : "Not supplied")],
@@ -611,11 +613,13 @@ export function generateCADReport(opts: CADReportOptions): void {
     wrapped(doc, value, PAGE.margin + 63, y + 4.5, 119, 5.3, COLOR.muted);
   });
   statusBox(doc, "STRUCTURAL DESIGN ITEMS TO COMPLETE", "Complete the load model, beam and pillar positions, member and reinforcement schedules, foundation design and seismic checks before issue for construction.", 237);
-  titleBlock(doc, "Beam / Pillar Grid Coordination", "07/14", template.name, template.plotWidth, template.plotLength, date);
+  titleBlock(doc, "Beam / Pillar Reference Grid Study", "07/14", template.name, template.plotWidth, template.plotLength, date);
 
-  // Sheet 08 — symbolic assembly detail plus actual geotechnical inputs.
-  addSheet(doc, "FOUNDATION / BEAM / PILLAR ASSEMBLY", "08/14", template.name, template.plotWidth, template.plotLength, date);
-  drawStructuralSection(doc, { x: PAGE.margin, y: 29, width: PAGE.width - PAGE.margin * 2, height: 98 });
+  // Sheet 08 — reference plan and symbolic assembly; footing locations are not invented.
+  addSheet(doc, "FOUNDATION PLAN / ASSEMBLY STUDY", "08/14", template.name, template.plotWidth, template.plotLength, date);
+  drawStructuralGridStudy(doc, groundRooms, { x: PAGE.margin, y: 29, width: 90, height: 98 });
+  drawStructuralSection(doc, { x: PAGE.margin + 92, y: 29, width: 94, height: 98 });
+  wrapped(doc, "Reference axes do not place footings. No foundation positions or loads have been calculated.", PAGE.margin, 133, 185, 5.5, COLOR.muted);
   const groundInputs: [string, string][] = [
     ["Site-specific soil investigation", "Not supplied"],
     ["Groundwater / seasonal variation", "Not supplied"],
@@ -634,12 +638,12 @@ export function generateCADReport(opts: CADReportOptions): void {
     wrapped(doc, value, PAGE.margin + 83, y + 4.5, PAGE.width - PAGE.margin * 2 - 88, 5.3, COLOR.muted);
   });
   statusBox(doc, "FOUNDATION DESIGN ITEMS TO COMPLETE", "The diagram shows relationships, not verified sizes. Confirm strata, bearing capacity, groundwater and settlements; coordinate footing geometry and reinforcement with site-specific calculations.", 237);
-  titleBlock(doc, "Foundation / Beam / Pillar Assembly", "08/14", template.name, template.plotWidth, template.plotLength, date);
+  titleBlock(doc, "Foundation Plan / Assembly Study", "08/14", template.name, template.plotWidth, template.plotLength, date);
 
   // Sheet 09 — spatial electrical coordination without invented circuits.
-  addSheet(doc, "ELECTRICAL ZONE COORDINATION", "09/14", template.name, template.plotWidth, template.plotLength, date);
-  drawRoomDiagram(doc, groundRooms, template.rooms, { x: 23, y: 32, width: 164, height: 121 }, "electrical");
-  wrapped(doc, "E = room to coordinate electrical points. Symbol is a review marker, not a fixture, outlet or panel location.", PAGE.margin, 161, 185, 6);
+  addSheet(doc, "ELECTRICAL SERVICE CONNECTION STUDY", "09/14", template.name, template.plotWidth, template.plotLength, date);
+  drawServiceStudy(doc, groundRooms, { x: 23, y: 32, width: 164, height: 121 }, "electrical");
+  wrapped(doc, "E = room requiring point review. Dashed spokes connect rooms to an unknown service origin conceptually; they are not cable routes, circuits, outlets or DB locations.", PAGE.margin, 161, 185, 6);
   const electricalInputs: [string, string][] = [
     ["Connected load", electrical?.connectedLoad ?? "Not calculated"],
     ["Service entrance", electrical?.serviceEntrance ?? "Not specified"],
@@ -655,12 +659,12 @@ export function generateCADReport(opts: CADReportOptions): void {
     wrapped(doc, value, PAGE.margin + 46, y + 5, 134, 5.8, COLOR.muted);
   });
   statusBox(doc, "ELECTRICAL DESIGN DATA TO COMPLETE", "Verify point locations and fixture counts by room; calculate connected demand, circuits, distribution, cable and protection sizes, service entry and earthing before any installation drawing is issued.", 239);
-  titleBlock(doc, "Electrical Zone Coordination", "09/14", template.name, template.plotWidth, template.plotLength, date);
+  titleBlock(doc, "Electrical Service Connection Study", "09/14", template.name, template.plotWidth, template.plotLength, date);
 
   // Sheet 10 — wet-zone coordination, not invented routes.
-  addSheet(doc, "PLUMBING / WET-ZONE COORDINATION", "10/14", template.name, template.plotWidth, template.plotLength, date);
-  drawRoomDiagram(doc, groundRooms, template.rooms, { x: 23, y: 32, width: 164, height: 121 }, "plumbing");
-  wrapped(doc, "W = room-name wet-zone cue only. Supply actual fixture schedule, connection locations and invert levels for routing.", PAGE.margin, 161, 185, 6);
+  addSheet(doc, "PLUMBING / WET-ZONE CONNECTION STUDY", "10/14", template.name, template.plotWidth, template.plotLength, date);
+  drawServiceStudy(doc, groundRooms, { x: 23, y: 32, width: 164, height: 121 }, "plumbing");
+  wrapped(doc, "W = wet/kitchen room-name cue. Dashed spokes show service relationships only, not pipes, fixtures, supply source, stack positions, gradients or connection locations.", PAGE.margin, 161, 185, 6);
   const wetRoomNames = template.rooms.map((room, index) =>
     /bath|toilet|wash|wc|shower|utility/i.test(room.name) ? `${index + 1}: ${room.name}` : "").filter(Boolean);
   const plumbingInputs: [string, string][] = [
@@ -679,7 +683,7 @@ export function generateCADReport(opts: CADReportOptions): void {
     wrapped(doc, value, PAGE.margin + 49, y + 4.2, 131, 5.3, COLOR.muted);
   });
   statusBox(doc, "PLUMBING DESIGN DATA TO COMPLETE", "Confirm water source, fixtures, tank/sump locations, pipe sizes, drainage gradients and sewer or on-site sanitation connection. The W markers are not fixture placements.", 238);
-  titleBlock(doc, "Plumbing / Wet-Zone Coordination", "10/14", template.name, template.plotWidth, template.plotLength, date);
+  titleBlock(doc, "Plumbing / Wet-Zone Connection Study", "10/14", template.name, template.plotWidth, template.plotLength, date);
 
   // Sheet 11 — room-derived sanitary sources and an explicit unlocated outfall.
   addSheet(doc, "SEWAGE / DRAINAGE CONNECTION CONCEPT", "11/14", template.name, template.plotWidth, template.plotLength, date);
@@ -700,8 +704,10 @@ export function generateCADReport(opts: CADReportOptions): void {
   statusBox(doc, "ROOF DESIGN DATA TO COMPLETE", "Coordinate the roof assembly and load-bearing structure with verified floor levels, slope and rainwater disposal. The dashed outline is the room envelope, not a designed roof edge.", 238);
   titleBlock(doc, "Roof Planning / Drainage Inputs", "12/14", template.name, template.plotWidth, template.plotLength, date);
 
-  // Sheet 13 — climate / HVAC inputs, not loads or equipment design.
-  addSheet(doc, "CLIMATE / HVAC INPUTS — NOT ENGINEERED", "13/14", template.name, template.plotWidth, template.plotLength, date);
+  // Sheet 13 — graphical ventilation zone study plus climate inputs, not equipment design.
+  addSheet(doc, "VENTILATION / HVAC ZONE STUDY", "13/14", template.name, template.plotWidth, template.plotLength, date);
+  drawServiceStudy(doc, groundRooms, { x: 23, y: 29, width: 164, height: 111 }, "hvac");
+  wrapped(doc, "V = habitable-room ventilation review cue. Dashed spokes are not ducts, refrigerant piping, exhaust paths or located units.", PAGE.margin, 146, 185, 5.8);
   const climateInputs: [string, string][] = [
     ["Project climate", geoData?.climate ?? "Not supplied"],
     ["Cooling load", hvac?.coolingLoad ?? "Not calculated"],
@@ -711,16 +717,16 @@ export function generateCADReport(opts: CADReportOptions): void {
     ["Openings / solar exposure", "Not supplied or assessed"],
     ["Thermal / energy compliance", "Not assessed"],
   ];
-  sectionTitle(doc, "CLIMATE / HVAC COORDINATION REGISTER", PAGE.margin, 28);
+  sectionTitle(doc, "CLIMATE / HVAC COORDINATION REGISTER", PAGE.margin, 158);
   climateInputs.forEach(([label, value], index) => {
-    const y = 38 + index * 17;
-    rect(doc, PAGE.margin, y, PAGE.width - PAGE.margin * 2, 14, index % 2 === 0 ? COLOR.light : COLOR.white, COLOR.line, 0.15);
-    setText(doc, 6.5, COLOR.ink, true);
-    doc.text(label, PAGE.margin + 4, y + 6);
-    wrapped(doc, value, PAGE.margin + 4, y + 11, PAGE.width - PAGE.margin * 2 - 8, 6, COLOR.muted);
+    const y = 164 + index * 10;
+    rect(doc, PAGE.margin, y, PAGE.width - PAGE.margin * 2, 9, index % 2 === 0 ? COLOR.light : COLOR.white, COLOR.line, 0.15);
+    setText(doc, 5.8, COLOR.ink, true);
+    doc.text(label, PAGE.margin + 3, y + 4.2);
+    wrapped(doc, value, PAGE.margin + 67, y + 4.2, 113, 5.3, COLOR.muted);
   });
-  statusBox(doc, "NO HVAC EQUIPMENT OR DUCT ROUTES DESIGNED", "Room loads need verified openings, orientation, occupancy and envelope data. Obtain a qualified HVAC analysis and verify applicable local energy and ventilation requirements.", 171);
-  titleBlock(doc, "Climate / HVAC Inputs — Not Engineered", "13/14", template.name, template.plotWidth, template.plotLength, date);
+  statusBox(doc, "NO HVAC EQUIPMENT OR DUCT ROUTES DESIGNED", "Room loads need verified openings, orientation, occupancy and envelope data. Verify the ventilation and energy criteria before selecting units, exhausts or duct routes.", 239);
+  titleBlock(doc, "Ventilation / HVAC Zone Study", "13/14", template.name, template.plotWidth, template.plotLength, date);
 
   // Sheet 14 — the same illustrative budget displayed in the project's Cost tab.
   addSheet(doc, "PROJECT BUDGET & VERIFICATION CHECKLIST", "14/14", template.name, template.plotWidth, template.plotLength, date);

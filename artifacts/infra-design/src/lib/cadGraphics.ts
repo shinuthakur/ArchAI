@@ -2,7 +2,7 @@ import type jsPDF from "jspdf";
 
 export type CADRoom = { name: string; x: number; y: number; width: number; length: number };
 type Frame = { x: number; y: number; width: number; height: number };
-type Overlay = "electrical" | "plumbing";
+type Overlay = "architectural" | "electrical" | "plumbing" | "hvac";
 type RGB = readonly [number, number, number];
 
 const blue = [44, 87, 150] as const;
@@ -89,18 +89,31 @@ export function drawRoomDiagram(doc: jsPDF, rooms: CADRoom[], allRooms: CADRoom[
     } else if (w > 6 && h > 6) {
       label(doc, ref, x + w / 2, y + h / 2, 4.6, ink, "center");
     }
-    if (overlay && w > 12 && h > 12 && (overlay === "electrical" || wet)) {
+    if (overlay === "architectural" && w > 19 && h > 16) {
+      // Opening cues are intentionally inside the zone, not breaks in a claimed wall.
+      stroke(doc, blue, 0.9);
+      doc.line(x + w / 2 - 3, y + 1.3, x + w / 2 + 3, y + 1.3);
+      stroke(doc, muted, 0.25);
+      doc.line(x + 1.5, y + h - 4, x + 1.5, y + h - 1.5);
+      doc.circle(x + 1.5, y + h - 4, 2.5, "S");
+    }
+    if (overlay && overlay !== "architectural" && w > 12 && h > 12 &&
+        (overlay === "electrical" || overlay === "hvac" || wet)) {
       const markX = x + w - 4;
       const markY = y + h - 4;
       doc.setFillColor(...blue);
       doc.circle(markX, markY, 2.6, "F");
-      label(doc, overlay === "electrical" ? "E" : "W", markX, markY + 0.9, 5, [255, 255, 255], "center");
+      label(doc, overlay === "electrical" ? "E" : overlay === "hvac" ? "V" : "W",
+        markX, markY + 0.9, 5, [255, 255, 255], "center");
     }
   });
 
   dimension(doc, left, top - 6, left + width * scale, top - 6, `${width.toFixed(2)} ft overall`);
   dimension(doc, left - 6, top, left - 6, top + height * scale, `${height.toFixed(2)} ft`, true);
-  label(doc, "DASHED OUTLINE = ROOM ENVELOPE / NOT A WALL OR SURVEY", frame.x + 3, frame.y + frame.height - 3, 5, muted);
+  label(doc, overlay === "architectural"
+    ? "BLUE / ARC MARKS = OPENING IDEAS ONLY / NOT PLACED DOORS OR WINDOWS"
+    : "DASHED OUTLINE = ROOM ENVELOPE / NOT A WALL OR SURVEY",
+    frame.x + 3, frame.y + frame.height - 3, 5, muted);
   return scale;
 }
 
@@ -114,8 +127,9 @@ export function drawSectionDiagram(doc: jsPDF, frame: Frame, hasFirstFloor: bool
   stroke(doc, muted, 0.45);
   doc.line(frame.x + 6, grade, frame.x + frame.width - 6, grade);
   label(doc, "GROUND DATUM: TBD", frame.x + 7, grade + 5, 5.5, muted);
-  const first = grade - 36;
-  const roof = hasFirstFloor ? first - 36 : first;
+  const levelGap = Math.min(36, (frame.height - 35) / (hasFirstFloor ? 2 : 1));
+  const first = grade - levelGap;
+  const roof = hasFirstFloor ? first - levelGap : first;
   stroke(doc, ink, 0.65);
   doc.line(left, grade - 3, right, grade - 3);
   if (hasFirstFloor) doc.line(left, first, right, first);
@@ -135,8 +149,172 @@ export function drawSectionDiagram(doc: jsPDF, frame: Frame, hasFirstFloor: bool
   label(doc, "ROOF ASSEMBLY / LEVEL: TBD", frame.x + frame.width - 4, roof - 4, 5, blue, "right");
   if (hasFirstFloor) label(doc, "FFL / FLOOR-TO-FLOOR: TBD", frame.x + frame.width - 4, first - 3, 5, blue, "right");
   label(doc, "FOUNDATION / BEARING: TBD", frame.x + frame.width - 4, grade + 5, 5, blue, "right");
-  label(doc, projectName, frame.x + 5, frame.y + 8, 7, ink);
+  label(doc, projectName, frame.x + 5, frame.y + 7, 6, ink);
   label(doc, "SCHEMATIC SECTION - NTS / NO STRUCTURAL MEMBERS OR OPENINGS SHOWN", frame.x + 5, frame.y + frame.height - 3, 5, muted);
+}
+
+/** Style-led massing diagrams: elevations are illustrative, with no measured vertical design. */
+export function drawConceptElevations(doc: jsPDF, frame: Frame, widthFt: number,
+  hasFirstFloor: boolean, style: string) {
+  const traditional = /traditional|haveli|kerala|dravidian|tribal/i.test(style);
+  const luxury = /luxury|villa|haveli/i.test(style);
+  const compact = /compact|urban|minimalist/i.test(style);
+  const roofKind = traditional ? "SLOPING ROOF STUDY" : "FLAT / PARAPET STUDY";
+  const panelW = (frame.width - 12) / 2;
+  doc.setFillColor(248, 249, 251);
+  doc.rect(frame.x, frame.y, frame.width, frame.height, "F");
+  [
+    { x: frame.x + 4, name: "FRONT FACADE STUDY", count: 3 },
+    { x: frame.x + panelW + 8, name: "SIDE FACADE STUDY", count: 2 },
+  ].forEach(({ x, name, count }) => {
+    const w = panelW - 8;
+    const base = frame.y + frame.height - 19;
+    const top = frame.y + 30;
+    label(doc, name, x, frame.y + 9, 6.2, blue);
+    stroke(doc, ink, 0.5);
+    doc.rect(x + 4, top, w - 8, base - top);
+    if (traditional) {
+      doc.line(x - 1, top + 1, x + w / 2, top - 9);
+      doc.line(x + w / 2, top - 9, x + w + 1, top + 1);
+      doc.line(x - 1, top + 3, x + w + 1, top + 3);
+    } else {
+      doc.rect(x + 1, top - 5, w - 2, 5);
+      if (luxury) {
+        stroke(doc, blue, 0.5);
+        doc.line(x + 2, top + 7, x + w - 2, top + 7);
+      }
+    }
+    if (hasFirstFloor) {
+      stroke(doc, muted, 0.25);
+      doc.line(x + 4, (top + base) / 2, x + w - 4, (top + base) / 2);
+    }
+    const floors = hasFirstFloor ? 2 : 1;
+    for (let floor = 0; floor < floors; floor += 1) {
+      const zoneBottom = base - floor * (base - top) / floors;
+      const zoneTop = base - (floor + 1) * (base - top) / floors;
+      for (let i = 0; i < count; i += 1) {
+        const center = x + 8 + (i + .5) * (w - 16) / count;
+        const openingW = Math.min(luxury ? 11 : compact ? 6 : 8, (w - 16) / (count * 1.7));
+        const openingH = Math.min(12, (zoneBottom - zoneTop) * .48);
+        if (floor === 0 && i === Math.floor(count / 2) && name.startsWith("FRONT")) {
+          doc.setFillColor(traditional ? 187 : 145, traditional ? 149 : 173, traditional ? 105 : 196);
+          stroke(doc, ink, .28);
+          doc.rect(center - openingW / 2, zoneBottom - openingH - 2, openingW, openingH + 2, "FD");
+        } else {
+          doc.setFillColor(230, 241, 250);
+          stroke(doc, blue, 0.25);
+          doc.rect(center - openingW / 2, zoneBottom - openingH - 5, openingW, openingH, "FD");
+          if (traditional) doc.line(center - openingW / 2 - 1, zoneBottom - 5, center + openingW / 2 + 1, zoneBottom - 5);
+        }
+      }
+    }
+    stroke(doc, muted, 0.3);
+    doc.line(x, base, x + w, base);
+    label(doc, "HEIGHT / OPENINGS: TBD", x + w / 2, base + 7, 5, muted, "center");
+  });
+  label(doc, `${style.replace(/_/g, " ").toUpperCase()} / ${roofKind} / ALL OPENINGS ARE STYLE MOTIFS`, frame.x + 5, frame.y + 18, 5.6, muted);
+  label(doc, `${widthFt.toFixed(2)} ft room-envelope projection; facade width and orientation unverified`, frame.x + 5,
+    frame.y + frame.height - 3, 5, muted);
+}
+
+/** Room-edge reference axes, not beams, columns, footing points or load paths. */
+export function drawStructuralGridStudy(doc: jsPDF, rooms: CADRoom[], frame: Frame) {
+  const b = boundsOf(rooms);
+  const w = b.maxX - b.minX;
+  const h = b.maxY - b.minY;
+  const scale = Math.min((frame.width - 29) / w, (frame.height - 30) / h);
+  const left = frame.x + 15 + (frame.width - 29 - w * scale) / 2;
+  const top = frame.y + 12 + (frame.height - 30 - h * scale) / 2;
+  doc.setFillColor(248, 249, 251);
+  doc.rect(frame.x, frame.y, frame.width, frame.height, "F");
+  const axes = (values: number[], min: number, max: number) =>
+    [...new Set(values.map(value => Math.round(value * 100) / 100))]
+      .filter(value => value >= min && value <= max)
+      .sort((a, c) => a - c)
+      .filter((_, index, all) => all.length <= 5 || index === 0 || index === all.length - 1 ||
+        index % Math.ceil((all.length - 2) / 3) === 0)
+      .slice(0, 5);
+  const xs = axes([b.minX, b.maxX, ...rooms.flatMap(r => [r.x, r.x + r.width])], b.minX, b.maxX);
+  const ys = axes([b.minY, b.maxY, ...rooms.flatMap(r => [r.y, r.y + r.length])], b.minY, b.maxY);
+  stroke(doc, muted, 0.25);
+  doc.setLineDashPattern([1.2, 1.4], 0);
+  doc.rect(left, top, w * scale, h * scale);
+  xs.forEach((value, i) => {
+    const x = left + (value - b.minX) * scale;
+    doc.line(x, top, x, top + h * scale);
+    label(doc, String.fromCharCode(65 + i), x, top - 3, 5.8, blue, "center");
+  });
+  ys.forEach((value, i) => {
+    const y = top + (value - b.minY) * scale;
+    doc.line(left, y, left + w * scale, y);
+    label(doc, String(i + 1), left - 4, y + 1.5, 5.8, blue, "center");
+  });
+  doc.setLineDashPattern([], 0);
+  rooms.forEach((r) => {
+    const x = left + (r.x - b.minX) * scale;
+    const y = top + (r.y - b.minY) * scale;
+    stroke(doc, ink, 0.22);
+    doc.rect(x, y, r.width * scale, r.length * scale);
+  });
+  label(doc, "REFERENCE AXES FROM ROOM EDGES / COLUMN & BEAM LOCATIONS NOT DESIGNED",
+    frame.x + 3, frame.y + frame.height - 3, 5, muted);
+}
+
+/** Dashed arrows communicate which rooms need services, never their installed routing. */
+export function drawServiceStudy(doc: jsPDF, rooms: CADRoom[], frame: Frame,
+  kind: "electrical" | "plumbing" | "hvac") {
+  const b = boundsOf(rooms);
+  const w = b.maxX - b.minX;
+  const h = b.maxY - b.minY;
+  const scale = Math.min((frame.width - 36) / w, (frame.height - 24) / h);
+  const left = frame.x + 18 + (frame.width - 36 - w * scale) / 2;
+  const top = frame.y + 11 + (frame.height - 24 - h * scale) / 2;
+  const originX = frame.x + 7;
+  const originY = top + h * scale / 2;
+  doc.setFillColor(248, 249, 251);
+  doc.rect(frame.x, frame.y, frame.width, frame.height, "F");
+  stroke(doc, muted, 0.28);
+  doc.rect(left, top, w * scale, h * scale);
+  rooms.forEach((r) => {
+    const x = left + (r.x - b.minX) * scale;
+    const y = top + (r.y - b.minY) * scale;
+    const rw = r.width * scale;
+    const rh = r.length * scale;
+    const wet = /bath|toilet|wash|wc|shower|utility|kitchen/i.test(r.name);
+    stroke(doc, wet ? blue : muted, 0.18);
+    doc.rect(x, y, rw, rh);
+    if (rw > 13 && rh > 9) label(doc, r.name.replace(/\s*\[F1\]\s*$/i, "").slice(0, 16),
+      x + rw / 2, y + rh / 2, 4.5, ink, "center");
+    if (kind === "plumbing" && !wet) return;
+    if (kind === "hvac" && wet) return;
+    const cx = x + rw / 2;
+    const cy = y + rh / 2 + (rh > 13 ? 4 : 1);
+    stroke(doc, blue, 0.3);
+    doc.setLineDashPattern([1.2, 1], 0);
+    doc.line(originX, originY, cx, cy);
+    doc.setLineDashPattern([], 0);
+    doc.setFillColor(...blue);
+    doc.circle(cx, cy, 2.1, "F");
+    label(doc, kind === "electrical" ? "E" : kind === "plumbing" ? "W" : "V",
+      cx, cy + .7, 4, [255, 255, 255], "center");
+    if (rw > 24 && rh > 18) {
+      if (kind === "electrical") {
+        label(doc, "L?", x + rw * .3, y + rh * .27, 5, blue, "center");
+        label(doc, "S?", x + rw * .75, y + rh * .73, 5, blue, "center");
+      } else if (kind === "plumbing") {
+        label(doc, "D?", x + rw * .72, y + rh * .7, 5, blue, "center");
+      } else {
+        label(doc, "AIR?", x + rw * .28, y + rh * .28, 5, blue, "center");
+      }
+    }
+  });
+  doc.setFillColor(...blue);
+  doc.circle(originX, originY, 3.2, "F");
+  label(doc, "?", originX, originY + 1, 6, [255, 255, 255], "center");
+  label(doc, kind === "electrical" ? "E = REVIEW ZONE / L? LIGHT / S? SOCKET IDEA / ROUTES TBD"
+    : kind === "plumbing" ? "W = WET ZONE / D? DRAIN IDEA / SUPPLY & ROUTES TBD"
+      : "V = VENTILATION REVIEW / AIR? INLET IDEA / EQUIPMENT TBD",
+    frame.x + 3, frame.y + frame.height - 3, 5, muted);
 }
 
 /** Facade coordination graphic without invented roof, facade or opening geometry. */
@@ -167,22 +345,33 @@ export function drawFacadeCoordination(doc: jsPDF, frame: Frame, envelopeWidthFt
 export function drawStructuralSection(doc: jsPDF, frame: Frame) {
   const center = frame.x + frame.width / 2;
   const grade = frame.y + frame.height - 19;
+  const compact = frame.width < 120;
+  const beamHalf = compact ? 25 : 41;
   doc.setFillColor(248, 249, 251);
   doc.rect(frame.x, frame.y, frame.width, frame.height, "F");
-  label(doc, "BEAM / PILLAR / FOUNDATION ASSEMBLY — SYMBOLIC, NTS", frame.x + 5, frame.y + 8, 7, blue);
+  label(doc, compact ? "ASSEMBLY / SYMBOLIC, NTS" : "BEAM / PILLAR / FOUNDATION ASSEMBLY — SYMBOLIC, NTS",
+    frame.x + 5, frame.y + 8, compact ? 5.5 : 7, blue);
   stroke(doc, muted, 0.35);
   doc.setLineDashPattern([2, 1], 0);
   doc.line(frame.x + 8, grade, frame.x + frame.width - 8, grade);
   doc.setLineDashPattern([], 0);
-  label(doc, "GRADE / FFL: TBD", frame.x + 8, grade + 6, 5.5, muted);
+  label(doc, compact ? "GRADE: TBD" : "GRADE / FFL: TBD",
+    frame.x + (compact ? 4 : 8), grade + (compact ? -3 : 6), 5.5, muted);
   stroke(doc, ink, 0.65);
-  doc.rect(center - 41, frame.y + 30, 82, 6);
+  doc.rect(center - beamHalf, frame.y + 30, beamHalf * 2, 6);
   doc.rect(center - 5, frame.y + 36, 10, grade + 3 - (frame.y + 36));
   doc.rect(center - 22, grade + 3, 44, 8);
-  label(doc, "BEAM: GRID / SECTION / REBAR TBD", center + 48, frame.y + 35, 5.4, ink);
-  label(doc, "PILLAR: POSITION / LOAD / REBAR TBD", center + 10, frame.y + 57, 5.4, ink);
-  label(doc, "FOOTING: SIZE / DEPTH / BEARING TBD", center + 27, grade + 9, 5.4, ink);
-  label(doc, "Illustrates element relationships only; no members have been located or sized.", frame.x + 5, frame.y + frame.height - 3, 5, muted);
+  if (compact) {
+    label(doc, "BEAM: TBD", frame.x + 4, frame.y + 28, 5, ink);
+    label(doc, "PILLAR: TBD", frame.x + frame.width - 4, frame.y + 53, 5, ink, "right");
+    label(doc, "FOOTING: TBD", frame.x + frame.width - 4, grade + 15, 5, ink, "right");
+    label(doc, "NO SIZES / LOAD PATHS", frame.x + 4, frame.y + frame.height - 3, 5, muted);
+  } else {
+    label(doc, "BEAM: GRID / SECTION / REBAR TBD", center + 48, frame.y + 35, 5.4, ink);
+    label(doc, "PILLAR: POSITION / LOAD / REBAR TBD", center + 10, frame.y + 57, 5.4, ink);
+    label(doc, "FOOTING: SIZE / DEPTH / BEARING TBD", center + 27, grade + 9, 5.4, ink);
+    label(doc, "Illustrates element relationships only; no members have been located or sized.", frame.x + 5, frame.y + frame.height - 3, 5, muted);
+  }
 }
 
 /** Diagram of roof design inputs based on the supplied room envelope, not a designed roof. */

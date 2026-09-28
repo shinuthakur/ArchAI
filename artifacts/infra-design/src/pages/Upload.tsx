@@ -488,6 +488,11 @@ export default function Upload() {
                     />
                   </div>
                 </div>
+                {file && !scanning && (scanError || !plotScan || plotScan.dimensionConfidence !== "high" || !plotScan.estimatedWidth || !plotScan.estimatedLength) && (
+                  <p className="mt-2 text-xs text-amber-800">
+                    The image scan did not verify the plot dimensions. Check the width and length below against your survey before generating a design.
+                  </p>
+                )}
                 <p className="text-xs text-muted-foreground mt-1.5 text-right">
                   Area: <span className="font-mono font-bold text-primary">{(parseFloat(width)||0) * (parseFloat(length)||0)} sq ft</span>
                   {" "}({(((parseFloat(width)||0) * (parseFloat(length)||0)) * 0.0929).toFixed(0)} m²)

@@ -9,6 +9,12 @@ Treat the CAD export as a project-specific drafting and coordination concept, no
 
 **How to apply:** Derive room layouts, schedules and metric conversions from supplied coordinates; identify all other specifications as unverified inputs or prerequisites.
 
+Keep the full drawing-set structure in demonstration exports even when project inputs are sparse: render known geometry as clear diagrams, give each missing design parameter a specific TBD/completion item, and avoid replacing entire sheets with a generic professional-referral message. A visually complete prototype is not a construction-ready drawing.
+
+**Why:** The user wants testers to see how project context becomes a coordinated drawing package, without empty pages or repeated refusals. Invented heights, setbacks, openings, columns, routes or approvals would make that demonstration unsafe.
+
+**How to apply:** Show dynamic drawings for supplied coordinates and labelled schematic/NTS coordination views elsewhere; mark the exact missing site, architectural and engineering inputs on the relevant sheet. Retain a clear non-permit/non-construction status until those inputs and checks exist.
+
 Interpret explicit ground/first-floor room labels as level-separated zones. Do not reject every overlap in a template: some are intentional concept zones and some occupy different floors. Flag same-level overlaps for review rather than treating the areas as a verified built-up quantity.
 
 **Why:** Existing templates include two-storey layouts, open courtyards and overlapping concept zones; blanket overlap rejection silently breaks legitimate project exports.

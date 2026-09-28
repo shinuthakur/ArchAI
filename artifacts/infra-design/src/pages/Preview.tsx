@@ -13,7 +13,8 @@ import { useDesignDetails } from "@/hooks/use-infra-api";
 import { ThreeScene } from "@/components/viewer/ThreeScene";
 import { IsometricFallback } from "@/components/viewer/IsometricFallback";
 import { formatCurrency } from "@/lib/utils";
-import { generateCADReport } from "@/lib/generateCAD";
+import { generateCADReport, type CADProjectContext } from "@/lib/generateCAD";
+import { CADContextDialog } from "@/components/CADContextDialog";
 import FloorPlanEditor, { type EditorRoom } from "@/components/editor/FloorPlanEditor";
 import { FrontElevationGallery } from "@/components/viewer/FrontElevationGallery";
 
@@ -693,6 +694,20 @@ export default function Preview() {
   const [analysisData, setAnalysisData] = useState<AnalysisData | null>(null);
   const [cadExporting, setCadExporting] = useState(false);
   const [cadError, setCadError] = useState("");
+  const [cadContextOpen, setCadContextOpen] = useState(false);
+  const [cadContext, setCadContext] = useState<Partial<CADProjectContext>>(() => {
+    try {
+      const saved = sessionStorage.getItem(`archai_cad_context_${uploadId}`);
+      return saved ? JSON.parse(saved) as Partial<CADProjectContext> : {};
+    } catch {
+      return {};
+    }
+  });
+  const saveCadContext = useCallback((next: CADProjectContext) => {
+    setCadContext(next);
+    try { sessionStorage.setItem(`archai_cad_context_${uploadId}`, JSON.stringify(next)); } catch { /* unavailable storage */ }
+    setCadContextOpen(false);
+  }, [uploadId]);
 
   // Editable rooms for the 2D floor plan editor
   const [editableRooms, setEditableRooms] = useState<EditorRoom[]>([]);
@@ -742,13 +757,14 @@ export default function Preview() {
         recommendations: data.recommendations as any,
         analysisData: analysisData ?? null,
         plotScan: storedPlotScan,
+        projectContext: cadContext,
       });
     } catch (error) {
       setCadError(error instanceof Error ? error.message : "Could not generate the drawing set. Please check the room layout and try again.");
     } finally {
       setTimeout(() => setCadExporting(false), 800);
     }
-  }, [data, liveTemplate, analysisData, storedPlotScan]);
+  }, [data, liveTemplate, analysisData, storedPlotScan, cadContext]);
 
   if (isLoading) {
     return (
@@ -784,7 +800,7 @@ export default function Preview() {
     <div className="h-screen flex flex-col overflow-hidden bg-background">
 
       {/* Top Bar */}
-      <header className="h-16 bg-card border-b border-border flex items-center justify-between px-4 shrink-0 z-20">
+      <header className="h-16 bg-card border-b border-border flex items-center justify-between gap-4 overflow-x-auto px-4 shrink-0 z-20">
         <div className="flex items-center gap-4">
           <Link href="/upload" className="p-2 hover:bg-gray-100 rounded-full transition-colors text-muted-foreground">
             <ArrowLeft className="w-5 h-5" />
@@ -799,7 +815,7 @@ export default function Preview() {
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-3">
           <div className="bg-gray-100 p-1 rounded-lg flex items-center text-sm font-medium mr-2">
             <button onClick={() => setViewMode("render")} className={`px-3 py-1.5 rounded-md transition-all ${viewMode === "render" ? "bg-white shadow-sm text-primary" : "text-muted-foreground hover:text-foreground"}`}>
               Style Reference
@@ -829,17 +845,23 @@ export default function Preview() {
           >
             <Share2 className="w-4 h-4" /> Copy link
           </button>
+          <button type="button" onClick={() => setCadContextOpen(true)} data-testid="button-edit-cad-context"
+            className="rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium hover:bg-muted">
+            CAD details
+          </button>
           <button
             onClick={handleExportCAD}
             disabled={cadExporting}
+            data-testid="button-download-cad-report"
             className="flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all bg-primary text-white hover:bg-primary/90 shadow-md shadow-primary/20 disabled:opacity-70 disabled:cursor-wait"
           >
             {cadExporting
               ? <Loader2 className="w-4 h-4 animate-spin" />
               : <FileDown className="w-4 h-4" />}
-            {cadExporting ? "Generating…" : "Export CAD"}
+            {cadExporting ? "Generating…" : "CAD report (PDF)"}
           </button>
           {cadError && <p role="alert" className="max-w-64 text-xs text-red-700">{cadError}</p>}
+          <CADContextDialog open={cadContextOpen} onOpenChange={setCadContextOpen} value={cadContext} onSave={saveCadContext} />
         </div>
       </header>
 

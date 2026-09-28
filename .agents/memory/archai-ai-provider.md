@@ -9,8 +9,8 @@ Do not infer that Replit AI Integrations is usable merely because its proxy envi
 
 **How to apply:** Use the configured provider selected for this project, test it without viewing or logging credentials, and show explicit unavailable states when billing or authorization blocks requests. Never retry the integration setup after the user has chosen the direct-key flow.
 
-Keep the provider choices separate: Gemini is for front-elevation image generation, GroqCloud is for plot-image scanning, and OpenAI remains configured for text and other AI features.
+Keep provider ownership separate: Gemini is for front-elevation images; GroqCloud handles plot-image scanning and the right-hand plot-analysis report; OpenAI remains for other text features such as BOQ and chat.
 
-**Why:** The user initially requested Gemini for front elevations only, then explicitly chose GroqCloud for plot scans after OpenAI plot scanning was blocked by exhausted credits. Neither choice is a request to migrate reports or chat. A saved provider key alone does not prove a model can be called successfully.
+**Why:** The user initially chose Gemini only for front elevations and GroqCloud for plot scans. Later, after the OpenAI text-analysis key exhausted its credits, they explicitly approved switching plot analysis to GroqCloud while requiring the same panel output and leaving other features unchanged. A saved provider key alone does not prove a model can be called successfully.
 
-**How to apply:** Change provider ownership only when requested. Check a real generation with safe, limited usage and report quota/billing errors honestly instead of offering invented images.
+**How to apply:** Keep the plot-analysis response contract and post-processing stable across providers; do not silently move BOQ, chat or elevation generation. Check a real generation with safe, limited usage and report quota/billing errors honestly instead of offering invented output.

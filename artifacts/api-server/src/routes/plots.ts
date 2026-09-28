@@ -24,7 +24,7 @@ const groq = new OpenAI({
   maxRetries: 1,
 });
 
-// Text reports use the user's OpenAI key; plot-image scanning uses GroqCloud.
+// BOQ and chat use the user's OpenAI key; plot scanning and analysis use GroqCloud.
 // Unavailable calls fail explicitly instead of returning fabricated advice.
 async function callReportAI(prompt: string, maxTokens = 4096): Promise<string> {
   if (!process.env["OPENAI_API_KEY"]) throw new Error("OPENAI_API_KEY is not configured");
@@ -35,6 +35,28 @@ async function callReportAI(prompt: string, maxTokens = 4096): Promise<string> {
   });
   const text = response.choices[0]?.message?.content;
   if (!text) throw new Error("AI returned no report text");
+  return text;
+}
+
+async function callPlotAnalysisAI(prompt: string): Promise<string> {
+  if (!process.env["GROQ_API_KEY"]) throw new Error("GROQ_API_KEY is not configured");
+  const request = () => groq.chat.completions.create({
+    model: "qwen/qwen3.8-27b",
+    max_completion_tokens: 8192,
+    response_format: { type: "json_object" },
+    messages: [{ role: "user", content: prompt }],
+  });
+  let response;
+  try {
+    response = await request();
+  } catch (err) {
+    const providerError = err as { status?: number; code?: string };
+    if (providerError.status !== 429 || providerError.code !== "rate_limit_exceeded") throw err;
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    response = await request();
+  }
+  const text = response.choices[0]?.message?.content;
+  if (!text) throw new Error("AI returned no plot analysis text");
   return text;
 }
 
@@ -82,6 +104,7 @@ const uploadStore = new Map<
     latitude?: number;
     longitude?: number;
     createdAt: Date;
+    analysis?: Record<string, unknown>;
   }
 >();
 
@@ -736,6 +759,17 @@ router.post("/:uploadId/analyze", async (req, res) => {
   }
 
   const template = generateDynamicTemplate(record.plotWidth, record.plotLength, record.plotStyle);
+  if (record.analysis) {
+    res.json({
+      uploadId,
+      analysis: record.analysis,
+      template: {
+        name: template.name, style: template.style, plotWidth: record.plotWidth,
+        plotLength: record.plotLength, rooms: template.rooms.length,
+      },
+    });
+    return;
+  }
   const area = record.plotWidth * record.plotLength;
   const areaM2 = (area * 0.0929).toFixed(1);
   const styleLabel = record.plotStyle.replace(/_/g, " ");
@@ -893,7 +927,7 @@ Return ONLY this exact JSON structure (all fields required; mark unsupported con
 }`;
 
   try {
-    const rawText = await callReportAI(prompt, 4096);
+    const rawText = await callPlotAnalysisAI(prompt);
     let analysis: Record<string, unknown>;
     try {
       const jsonMatch = rawText.match(/\{[\s\S]*\}/);
@@ -968,22 +1002,23 @@ Return ONLY this exact JSON structure (all fields required; mark unsupported con
       engineerNote: "Obtain signed, checked structural drawings before construction or permit submission.",
     };
     delete analysis.boqSummary;
+    record.analysis = analysis;
     res.json({ uploadId, analysis, template: { name: template.name, style: template.style, plotWidth: record.plotWidth, plotLength: record.plotLength, rooms: template.rooms.length } });
   } catch (err) {
     const providerError = err as { status?: number; code?: string };
-    req.log.warn({ status: providerError.status, code: providerError.code }, "Analyze provider unavailable");
+    req.log.warn({ provider: "groq", status: providerError.status, code: providerError.code }, "Analyze provider unavailable");
     if (providerError.status === 429 &&
       ["credit_balance_exhausted", "insufficient_quota"].includes(providerError.code ?? "")) {
       res.status(503).json({
         error: "AI_CREDITS_EXHAUSTED",
-        message: "OpenAI has no remaining API credits for this project. Restore provider credits, then retry the analysis.",
+        message: "GroqCloud has no remaining credits for plot analysis. Restore provider credits, then retry.",
       });
       return;
     }
     if (providerError.status === 429) {
       res.status(503).json({
         error: "AI_RATE_LIMITED",
-        message: "OpenAI is temporarily rate-limiting analysis requests. Please try again shortly.",
+        message: "GroqCloud is temporarily rate-limiting analysis requests. Please try again shortly.",
       });
       return;
     }

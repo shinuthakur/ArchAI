@@ -206,7 +206,7 @@ function getRegulatoryProfile(
   };
 }
 
-// ─── IMAGE VISION SCAN (Gemini Vision) ────────────────────────────────────────
+// ─── IMAGE VISION SCAN (OpenAI Vision) ────────────────────────────────────────
 router.post("/scan-image", async (req, res) => {
   const { imageBase64, mimeType = "image/jpeg" } = req.body as { imageBase64?: string; mimeType?: string };
 
@@ -223,27 +223,35 @@ router.post("/scan-image", async (req, res) => {
 
   // Accept raw base64 from the client, but also tolerate a data URL from
   // other clients. Reject oversized requests before spending a vision call.
-  const cleanBase64 = imageBase64.replace(/^data:image\/[a-z+]+;base64,/, "");
+  const cleanBase64 = imageBase64.replace(/^data:image\/(?:jpeg|png|webp);base64,/i, "");
   if (cleanBase64.length > 15_000_000) {
     res.status(413).json({ error: "Image is too large after compression. Please upload a smaller image." });
     return;
   }
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(cleanBase64) || cleanBase64.length % 4 !== 0) {
+    res.status(400).json({ error: "The image could not be decoded. Try exporting it as a JPEG or PNG." });
+    return;
+  }
+  if (!process.env["OPENAI_API_KEY"]) {
+    res.status(503).json({ code: "VISION_UNAVAILABLE", error: "Plot scanning is unavailable because its vision provider is not configured." });
+    return;
+  }
 
-  const prompt = `You are ArchAI's plot-survey vision engine. Act as a senior Indian architect, land surveyor, and civil engineer. Analyze the complete image before answering. This may be a satellite image, site photograph, sanctioned-plan scan, hand sketch, or a low-quality drawing.
+  const prompt = `You are ArchAI's plot-image analysis assistant. Analyze the complete image before answering. This may be a satellite image, site photograph, sanctioned-plan scan, hand sketch, or a low-quality drawing. Describe only what can actually be seen; this is not a boundary survey or engineering approval.
 
 ACCURACY PROTOCOL:
 1. First classify the source image and its usable evidence: image type, visible boundary, legible labels, scale bar, dimension arrows, compass/north arrow, road edges, landmarks, and image quality.
 2. Trace the actual plot boundary corner by corner. Distinguish the user's plot from neighboring plots, roads, shadows, vegetation, compound walls, and buildings. Do not treat a roof outline or shadow as a plot boundary.
 3. Read written dimensions, survey numbers, scale bars, and orientation marks carefully. If dimensions are not explicitly visible or tied to a reliable scale/reference, return null rather than guessing from pixels. Never manufacture feet from image proportions.
-4. Establish north only from a visible north arrow/compass or an explicitly labelled map. If north is unavailable, say so and use image-relative labels only; do not assume the top of the image is north.
-5. Identify road access from visible road surface, labels, curb/edge, or a clear access lane. Count road-facing sides only when supported by evidence.
+4. Establish north only from a visible north arrow/compass or an explicitly labelled map. If north is unavailable, report roads and neighbours relative to the IMAGE (top/right/bottom/left), not North/South/East/West. Do not assume the top of the image is north.
+5. Identify road access from visible road surface, labels, curb/edge, or a clear access lane. Count road-facing sides only when supported by evidence; use null if unclear. A map label can indicate a road even if its surface is not visible, but name the evidence.
 6. For each conclusion, use calibrated uncertainty. Use high confidence only when boundary/orientation/dimensions are clearly supported, medium when some evidence exists, and low when the image is ambiguous.
 7. Separate observed facts from professional recommendations. Vastu observations are advisory and must never override measured geometry, local by-laws, geotechnical testing, or a licensed professional's design.
 8. Look for Indian site clues: survey stones, boundary pillars, compound walls, utility poles, drainage, benchmark levels, road widths, plot numbers, handwritten dimensions, north arrows, and common feet/metre notation.
 
 Return ONLY valid JSON matching this structure. Use null for unknown numbers, empty arrays for no reliable items, and "not visible" when a text field cannot be established from the image. Do not include markdown or comments:
 {
-  "plotShape": "<rectangular/square/irregular/L-shaped/triangular/trapezoidal/corner/unknown>",
+  "plotShape": "<plain-language shape such as rectangular, L-shaped, pentagonal, irregular, curved, or unknown; do not force a known category>",
   "estimatedWidth": <number in feet or null>,
   "estimatedLength": <number in feet or null>,
   "estimatedAreaSqFt": <number or null>,
@@ -251,9 +259,11 @@ Return ONLY valid JSON matching this structure. Use null for unknown numbers, em
   "dimensionConfidence": "<high/medium/low/none>",
   "dimensionBasis": "<explicit-label/scale-bar/survey-reference/known-object/proportional-estimate/cannot-determine>",
   "dimensionEvidence": "<quote or describe the exact visible dimension, scale, or reference used; do not invent>",
-  "roadFacing": "<North/South/East/West/NE/NW/SE/SW/Corner/unknown>",
-  "northSource": "<visible-north-arrow/compass/map-label/inferred-from-context/not-visible>",
-  "numberOfRoadSides": <integer 0 to 3>,
+  "roadFacing": "<cardinal road direction(s) only when north is established, otherwise unknown>",
+  "roadSidesImageRelative": ["<top/right/bottom/left for every visible or labelled road edge; empty if uncertain>"],
+  "roadEvidence": "<specific visual evidence for each road edge, or not visible>",
+  "northSource": "<visible-north-arrow/compass/map-label/not-visible>",
+  "numberOfRoadSides": <integer 0 to 4 or null if unclear>,
   "boundaryConfidence": "<high/medium/low>",
   "boundaryDescription": "<how the plot boundary was identified and any ambiguous edges>",
   "surroundings": {
@@ -261,6 +271,12 @@ Return ONLY valid JSON matching this structure. Use null for unknown numbers, em
     "south": "<road/compound wall/open plot/building/vegetation/water/other/unknown>",
     "east": "<road/compound wall/open plot/building/vegetation/water/other/unknown>",
     "west": "<road/compound wall/open plot/building/vegetation/water/other/unknown>"
+  },
+  "surroundingsImageRelative": {
+    "top": "<visible feature or unknown>",
+    "right": "<visible feature or unknown>",
+    "bottom": "<visible feature or unknown>",
+    "left": "<visible feature or unknown>"
   },
   "visibleLabels": ["<legible text, survey number, dimension, or map label>"],
   "existingStructures": "<buildings, compound walls, gates, utilities, or other structures actually visible>",
@@ -282,10 +298,10 @@ Return ONLY valid JSON matching this structure. Use null for unknown numbers, em
 }`;
 
   try {
-    if (!process.env["OPENAI_API_KEY"]) throw new Error("OPENAI_API_KEY is not configured");
     const vision = await openai.chat.completions.create({
       model: "gpt-4o",
-      max_completion_tokens: 2048,
+      max_completion_tokens: 2500,
+      response_format: { type: "json_object" },
       messages: [{
         role: "user",
         content: [
@@ -299,32 +315,14 @@ Return ONLY valid JSON matching this structure. Use null for unknown numbers, em
 
     let scan: Record<string, unknown>;
     try {
-      // JSON mode normally returns a clean object. The boundary extraction
-      // keeps the endpoint resilient to a provider-side fenced response.
-      const cleanedText = rawText.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
-      const firstBrace = cleanedText.indexOf("{");
-      const lastBrace = cleanedText.lastIndexOf("}");
-      const jsonText = firstBrace >= 0 && lastBrace > firstBrace
-        ? cleanedText.slice(firstBrace, lastBrace + 1)
-        : cleanedText;
-      const parsed = JSON.parse(jsonText) as unknown;
+      const parsed = JSON.parse(rawText) as unknown;
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
         throw new Error("Vision response was not a JSON object");
       }
       scan = parsed as Record<string, unknown>;
     } catch {
-      scan = {
-        plotShape: "unknown",
-        estimatedWidth: null,
-        estimatedLength: null,
-        estimatedAreaSqFt: null,
-        imageType: "unknown",
-        confidence: "low",
-        dimensionConfidence: "none",
-        dimensionBasis: "cannot-determine",
-        keyObservations: ["The image could not be converted into a reliable structured survey result."],
-        warnings: ["Manual dimensions are required. Upload a clearer image with a visible scale or labelled boundaries."],
-      };
+      res.status(502).json({ code: "VISION_INVALID_RESPONSE", error: "The vision provider returned an unreadable scan. Please retry with a clearer image." });
+      return;
     }
 
     // Never pass an invalid dimension into the design form. The model must
@@ -333,21 +331,50 @@ Return ONLY valid JSON matching this structure. Use null for unknown numbers, em
     const length = typeof scan.estimatedLength === "number" ? scan.estimatedLength : null;
     const dimensionConfidence = scan.dimensionConfidence;
     const dimensionBasis = scan.dimensionBasis;
+    const trustedBasis = ["explicit-label", "scale-bar", "survey-reference", "known-object"];
     if (
       width == null || length == null ||
       !Number.isFinite(width) || !Number.isFinite(length) ||
       width <= 0 || length <= 0 ||
-      dimensionConfidence === "none" ||
-      dimensionBasis === "cannot-determine"
+      width > 1000 || length > 1000 ||
+      dimensionConfidence !== "high" ||
+      !trustedBasis.includes(String(dimensionBasis))
     ) {
       scan.estimatedWidth = null;
       scan.estimatedLength = null;
+      scan.estimatedAreaSqFt = null;
     }
+    const northEstablished = ["visible-north-arrow", "compass", "map-label"].includes(String(scan.northSource));
+    if (!northEstablished) {
+      scan.northSource = "not-visible";
+      scan.roadFacing = "unknown";
+      scan.surroundings = { north: "unknown", south: "unknown", east: "unknown", west: "unknown" };
+      scan.vastuObservation = "Cardinal orientation cannot be determined from this image.";
+      scan.recommendedEntrance = "Confirm road access and orientation on site.";
+    }
+    if (!Number.isInteger(scan.numberOfRoadSides) || (scan.numberOfRoadSides as number) < 0 || (scan.numberOfRoadSides as number) > 4) {
+      scan.numberOfRoadSides = null;
+    }
+    scan.roadSidesImageRelative = Array.isArray(scan.roadSidesImageRelative)
+      ? scan.roadSidesImageRelative.filter((side): side is string =>
+          typeof side === "string" && ["top", "right", "bottom", "left"].includes(side.toLowerCase())).map(side => side.toLowerCase())
+      : [];
 
     res.json({ success: true, scan });
   } catch (err) {
-    console.error("Vision scan error:", err);
-    res.status(500).json({ error: "Image scan failed" });
+    const apiError = err instanceof OpenAI.APIError ? err : null;
+    req.log.error({ status: apiError?.status, code: apiError?.code }, "Plot vision provider failed");
+    const exhausted = apiError?.code === "credit_balance_exhausted" || apiError?.code === "insufficient_quota" ||
+      (apiError?.status === 429 && /no credits|quota|billing/i.test(apiError.message));
+    if (exhausted) {
+      res.status(503).json({ code: "VISION_CREDITS_EXHAUSTED", error: "Plot scanning is unavailable because the OpenAI vision account has no credits. You can enter plot dimensions manually until access is restored." });
+    } else if (apiError?.status === 429) {
+      res.status(503).json({ code: "VISION_RATE_LIMITED", error: "Plot scanning is busy. Please try again shortly." });
+    } else if (apiError?.status === 401 || apiError?.status === 403) {
+      res.status(503).json({ code: "VISION_UNAVAILABLE", error: "Plot scanning is unavailable because the vision provider could not be authorized." });
+    } else {
+      res.status(502).json({ code: "VISION_FAILED", error: "The vision provider could not scan this image. Try another image or enter the dimensions manually." });
+    }
   }
 });
 

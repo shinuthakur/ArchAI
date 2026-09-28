@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, Suspense } from "react";
+import { useState, useCallback, useEffect, useRef, Suspense } from "react";
 import { useLocation, useSearch } from "wouter";
 import { useDropzone } from "react-dropzone";
 import {
@@ -18,8 +18,13 @@ interface PlotScan {
   dimensionEvidence?: string;
   boundaryConfidence?: string;
   roadFacing?: string;
+  roadSidesImageRelative?: string[];
+  roadEvidence?: string;
+  northSource?: string;
   numberOfRoadSides?: number;
+  boundaryDescription?: string;
   surroundings?: { north?: string; south?: string; east?: string; west?: string };
+  surroundingsImageRelative?: { top?: string; right?: string; bottom?: string; left?: string };
   existingStructures?: string;
   vegetation?: string;
   topography?: string;
@@ -138,7 +143,8 @@ export default function Upload() {
   const [preview, setPreview] = useState<string | null>(null);
   const [plotScan, setPlotScan] = useState<PlotScan | null>(null);
   const [scanning, setScanning] = useState(false);
-  const [scanError, setScanError] = useState(false);
+  const [scanError, setScanError] = useState("");
+  const scanRequestId = useRef(0);
 
   const [width,    setWidth]    = useState<string>("30");
   const [length,   setLength]   = useState<string>("40");
@@ -182,9 +188,11 @@ export default function Upload() {
   };
 
   const scanImage = useCallback(async (f: File) => {
+    const requestId = ++scanRequestId.current;
     setScanning(true);
-    setScanError(false);
+    setScanError("");
     setPlotScan(null);
+    sessionStorage.removeItem("archai_plot_scan_pending");
     try {
       // Compress image to max 1536px — large enough to preserve dimension text,
       // north arrows, scale bars, and survey markers for accurate AI analysis.
@@ -220,9 +228,10 @@ export default function Upload() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ imageBase64: compressedB64, mimeType: "image/jpeg" }),
       });
-      if (!resp.ok) throw new Error(`Server error ${resp.status}`);
-      const data = await resp.json();
-      if (data.scan) {
+      const data = await resp.json().catch(() => null);
+      if (!resp.ok) throw new Error(typeof data?.error === "string" ? data.error : `Scan service returned ${resp.status}. Try again shortly.`);
+      if (!data?.scan || typeof data.scan !== "object") throw new Error("The scan returned no results. Please try another image.");
+      if (requestId === scanRequestId.current) {
         setPlotScan(data.scan);
         // Only auto-fill dimensions when the vision model has measurement
         // evidence, not when it has inferred proportions from pixels.
@@ -235,10 +244,12 @@ export default function Upload() {
         }
         sessionStorage.setItem("archai_plot_scan_pending", JSON.stringify(data.scan));
       }
-    } catch {
-      setScanError(true);
+    } catch (error) {
+      if (requestId === scanRequestId.current) {
+        setScanError(error instanceof Error ? error.message : "The image scan failed. Try again or enter your dimensions manually.");
+      }
     } finally {
-      setScanning(false);
+      if (requestId === scanRequestId.current) setScanning(false);
     }
   }, []);
 
@@ -259,9 +270,11 @@ export default function Upload() {
   });
 
   const clearFile = () => {
+    scanRequestId.current += 1;
     setFile(null);
     setPlotScan(null);
-    setScanError(false);
+    setScanning(false);
+    setScanError("");
     if (preview) { URL.revokeObjectURL(preview); setPreview(null); }
     sessionStorage.removeItem("archai_plot_scan_pending");
   };
@@ -342,7 +355,7 @@ export default function Upload() {
                 {scanError && !scanning && (
                   <div className="absolute bottom-4 left-4 right-4 bg-orange-900/80 backdrop-blur-md text-white rounded-2xl px-4 py-3 flex items-center gap-3">
                     <AlertCircle className="w-4 h-4 shrink-0" />
-                    <p className="text-xs">Scan couldn't complete — please fill dimensions manually</p>
+                    <p role="alert" className="text-xs">{scanError}</p>
                   </div>
                 )}
 
@@ -357,7 +370,7 @@ export default function Upload() {
                     </div>
                     <div className="grid grid-cols-2 gap-1.5 text-xs">
                       {plotScan.plotShape && <div><span className="text-white/50">Shape:</span> <span className="font-semibold capitalize">{plotScan.plotShape}</span></div>}
-                      {plotScan.roadFacing && <div><span className="text-white/50">Road:</span> <span className="font-semibold">{plotScan.roadFacing}</span></div>}
+                      <div><span className="text-white/50">Road:</span> <span className="font-semibold">{plotScan.roadFacing && plotScan.roadFacing !== "unknown" ? plotScan.roadFacing : plotScan.roadSidesImageRelative?.length ? `${plotScan.roadSidesImageRelative.join(", ")} of image` : "Not established"}</span></div>
                       {plotScan.topography && <div><span className="text-white/50">Terrain:</span> <span className="font-semibold capitalize">{plotScan.topography}</span></div>}
                       {plotScan.recommendedEntrance && <div><span className="text-white/50">Entry:</span> <span className="font-semibold">{plotScan.recommendedEntrance}</span></div>}
                       {plotScan.dimensionBasis && <div><span className="text-white/50">Dimensions:</span> <span className="font-semibold">{plotScan.dimensionBasis.replaceAll("-", " ")}</span></div>}
@@ -422,6 +435,27 @@ export default function Upload() {
               </div>
             )}
           </div>
+          {file && scanError && !scanning && (
+            <button type="button" onClick={() => scanImage(file)} className="mt-3 text-sm font-semibold text-primary hover:underline">
+              Retry plot scan
+            </button>
+          )}
+          {plotScan && !scanning && (
+            <section className="mt-4 rounded-2xl border border-border bg-card p-4 text-sm" aria-label="Plot scan observations">
+              <h2 className="font-semibold text-foreground">What the image shows</h2>
+              <p className="mt-1 text-xs text-muted-foreground">Image observations are not a survey. Compass directions require a visible north reference; verify boundaries and road access on site.</p>
+              <dl className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                <div><dt className="text-muted-foreground">Boundary / shape</dt><dd className="font-medium">{plotScan.plotShape || "Unknown"}{plotScan.boundaryDescription ? ` — ${plotScan.boundaryDescription}` : ""}</dd></div>
+                <div><dt className="text-muted-foreground">North reference</dt><dd className="font-medium">{plotScan.northSource === "not-visible" ? "Not visible — image-relative directions only" : plotScan.northSource || "Not established"}</dd></div>
+                <div><dt className="text-muted-foreground">Road sides</dt><dd className="font-medium">{plotScan.roadSidesImageRelative?.length ? plotScan.roadSidesImageRelative.join(", ") + " of image" : "Not established"}{plotScan.numberOfRoadSides != null ? ` (${plotScan.numberOfRoadSides} identified)` : ""}</dd></div>
+                <div><dt className="text-muted-foreground">Road evidence</dt><dd className="font-medium">{plotScan.roadEvidence || "Not established"}</dd></div>
+                {(["top", "right", "bottom", "left"] as const).map(side => (
+                  <div key={side}><dt className="text-muted-foreground capitalize">{side} of image</dt><dd className="font-medium">{plotScan.surroundingsImageRelative?.[side] || "Unknown"}</dd></div>
+                ))}
+              </dl>
+              {plotScan.warnings?.length ? <ul className="mt-3 list-disc list-inside text-xs text-amber-800">{plotScan.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul> : null}
+            </section>
+          )}
         </div>
 
         {/* Right: Form */}

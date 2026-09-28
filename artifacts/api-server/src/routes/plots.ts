@@ -970,8 +970,24 @@ Return ONLY this exact JSON structure (all fields required; mark unsupported con
     delete analysis.boqSummary;
     res.json({ uploadId, analysis, template: { name: template.name, style: template.style, plotWidth: record.plotWidth, plotLength: record.plotLength, rooms: template.rooms.length } });
   } catch (err) {
-    req.log.error({ err }, "Analyze error");
-    res.status(503).json({ error: "ANALYSIS_UNAVAILABLE", message: "AI analysis is unavailable. No unverified fallback report was generated." });
+    const providerError = err as { status?: number; code?: string };
+    req.log.warn({ status: providerError.status, code: providerError.code }, "Analyze provider unavailable");
+    if (providerError.status === 429 &&
+      ["credit_balance_exhausted", "insufficient_quota"].includes(providerError.code ?? "")) {
+      res.status(503).json({
+        error: "AI_CREDITS_EXHAUSTED",
+        message: "OpenAI has no remaining API credits for this project. Restore provider credits, then retry the analysis.",
+      });
+      return;
+    }
+    if (providerError.status === 429) {
+      res.status(503).json({
+        error: "AI_RATE_LIMITED",
+        message: "OpenAI is temporarily rate-limiting analysis requests. Please try again shortly.",
+      });
+      return;
+    }
+    res.status(503).json({ error: "ANALYSIS_UNAVAILABLE", message: "AI analysis is unavailable right now. Please retry later; no unverified report was generated." });
   }
 });
 

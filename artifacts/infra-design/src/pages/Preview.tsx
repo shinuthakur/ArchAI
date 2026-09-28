@@ -170,29 +170,49 @@ function AIArchitectReport({
 }) {
   const [analysis, setAnalysis] = useState<AnalysisData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
   const [activeAlt, setActiveAlt] = useState(0);
   const [expandedSection, setExpandedSection] = useState<string | null>("structural");
-  const hasFetched = useRef(false);
 
   const toggleSection = (key: string) => setExpandedSection(prev => prev === key ? null : key);
 
   useEffect(() => {
-    if (hasFetched.current) return;
-    hasFetched.current = true;
-
+    const controller = new AbortController();
+    let timedOut = false;
+    setLoading(true);
+    setError("");
+    setAnalysis(null);
+    const timeout = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 90_000);
     const BASE = import.meta.env.BASE_URL?.replace(/\/$/, "") || "";
-    fetch(`${BASE}/api/plots/${uploadId}/analyze`, { method: "POST" })
-      .then((r) => r.json())
+    fetch(`${BASE}/api/plots/${uploadId}/analyze`, { method: "POST", signal: controller.signal })
+      .then(async (response) => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.message || "AI analysis could not be completed.");
+        return result;
+      })
       .then((d) => {
         if (d.analysis) {
           setAnalysis(d.analysis);
           onAnalysisReady?.(d.analysis);
-        } else setError(true);
+        } else throw new Error("The AI returned no report. Please retry the analysis.");
       })
-      .catch(() => setError(true))
-      .finally(() => setLoading(false));
-  }, [uploadId]);
+      .catch((cause) => {
+        if (timedOut) setError("Analysis timed out. Please retry.");
+        else if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "AI analysis could not be completed.");
+      })
+      .finally(() => {
+        window.clearTimeout(timeout);
+        if (!controller.signal.aborted || timedOut) setLoading(false);
+      });
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [uploadId, retry, onAnalysisReady]);
 
   if (loading) {
     return (
@@ -231,7 +251,15 @@ function AIArchitectReport({
     return (
       <div className="flex flex-col items-center justify-center h-full gap-4 px-8 text-center">
         <Brain className="w-12 h-12 text-gray-300" />
-        <p className="text-gray-500 text-sm">AI analysis unavailable. Please check your connection and try again.</p>
+        <h3 className="font-semibold text-gray-800">AI analysis unavailable</h3>
+        <p role="alert" className="text-gray-600 text-sm max-w-sm">{error || "The AI returned no report."}</p>
+        <button
+          type="button"
+          onClick={() => setRetry((count) => count + 1)}
+          className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+        >
+          Retry analysis
+        </button>
       </div>
     );
   }

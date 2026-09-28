@@ -21,6 +21,12 @@ Interpret explicit ground/first-floor room labels as level-separated zones. Do n
 
 **How to apply:** Keep floor-specific plans separate, preserve floor labels in schedules, and avoid claiming total room area equals footprint or coverage.
 
+Treat setback fitting as an explicit opt-in transformation of schematic room zones, and keep a deliberate preliminary-download path for unresolved validation errors.
+
+**Why:** The stock concept template can occupy the entire plot, so supplied setbacks conflict with its coordinates. Automatically shrinking rooms would misrepresent user-edited dimensions; entirely blocking export would also prevent people from reviewing a clearly flagged concept drawing.
+
+**How to apply:** Preserve original room geometry by default, report the exact setback/overlap conflict, and only scale when the user explicitly chooses schematic fitting. A report with unresolved errors must be unmistakably marked preliminary and require a separate download action.
+
 Keep the PDF's illustrative budget consistent with the project's existing plot-area cost model, not dependent on an optional AI BOQ. Never represent its category percentages as measured construction quantities or current local quotations.
 
 **Why:** A missing AI analysis previously made the PDF say cost was unavailable even when the app already calculated a budget. Older fallback BOQ items also suggested unverified material amounts and dated market rates.

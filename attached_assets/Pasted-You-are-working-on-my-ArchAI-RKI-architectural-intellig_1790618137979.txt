@@ -1,0 +1,1512 @@
+You are working on my ArchAI/RKI architectural intelligence application.
+
+I need you to upgrade the existing CAD/design-report generation system from a prototype into a production-grade, internally consistent architectural coordination system.
+
+IMPORTANT:
+Do NOT blindly rewrite the existing application.
+First inspect the entire existing codebase and understand:
+- frontend input forms
+- backend/API
+- project state/data model
+- CAD/drawing generation
+- PDF generation
+- report templates
+- room-layout generation
+- structural/MEP logic
+- validation logic
+- AI prompt construction
+- any existing calculation utilities
+
+Preserve all currently working functionality.
+
+Make incremental, well-structured changes.
+
+==================================================
+1. CURRENT PROBLEM IDENTIFIED FROM ACTUAL CAD REPORT
+==================================================
+
+I tested the system with a 30×40 ft Modern Villa project.
+
+The uploaded generated report has 14 sheets.
+
+The report correctly carries many user inputs, including:
+- 30×40 ft plot
+- 1,200 sq ft
+- rectangular plot
+- 5 ft front setback
+- 3 ft side setbacks
+- 5 ft rear setback
+- north-side road
+- north entrance
+- ground FFL +0.00 m
+- plinth +0.45 m
+- floor-to-floor height 3.15 m
+- slab thickness 150 mm
+- parapet 1.05 m
+- roof level approximately +6.60 m
+- door dimensions
+- window dimensions
+- modern facade information
+- M20 concrete
+- Fe500 reinforcement
+- 300×300 mm column assumption
+- 230×450 mm beam assumption
+- 150 mm slab
+- approximately 10×10 ft structural grid
+- loamy soil
+- preliminary SBC 150 kN/m²
+- preliminary foundation depth 1.2–1.5 m
+- electrical information
+- plumbing information
+- sewage information
+- roof drainage information
+
+However, the generated report has important inconsistencies.
+
+The report says:
+
+"ROOMS / LEVELS: 10 / level unconfirmed"
+
+and all rooms in the room schedule are marked:
+
+"G"
+
+The report also says:
+
+"No upper-floor layout was supplied."
+
+This is incorrect for the intended test project because the project is a G+1/two-floor villa.
+
+The report also says:
+
+"ROAD / ORIENTATION: bottom of image"
+
+and:
+
+"Orientation not verified"
+
+"North side: unknown"
+
+even though the input explicitly specified:
+- road on north side
+- main entrance from north
+
+The room layout also reports:
+"2 same-level zone overlap(s) need coordination"
+
+This means the system is accepting an invalid/overlapping spatial arrangement without resolving or clearly preventing it.
+
+Therefore, the architectural project data model and drawing-generation pipeline need to be improved.
+
+==================================================
+2. CORE ARCHITECTURAL PRINCIPLE
+==================================================
+
+Create ONE canonical project data model.
+
+Every part of the application must use this same project model:
+
+INPUT FORM
+    ↓
+CANONICAL PROJECT JSON
+    ↓
+VALIDATION + NORMALIZATION
+    ↓
+DESIGN / GEOMETRY ENGINE
+    ↓
+DRAWING MODEL
+    ↓
+CAD SHEETS
+    ↓
+PDF REPORT
+
+Do NOT allow individual report pages to independently reinterpret the raw user text.
+
+The canonical project model must be the single source of truth.
+
+For example:
+
+project.site.orientation
+project.site.road.side
+project.site.setbacks
+project.levels
+project.rooms
+project.openings
+project.structure
+project.foundation
+project.electrical
+project.plumbing
+project.sewage
+project.roof
+project.facade
+project.hvac
+
+All downstream drawings and reports must read from this structured model.
+
+==================================================
+3. ADD EXPLICIT PROJECT LEVEL / FLOOR INPUT
+==================================================
+
+The current UI does not sufficiently capture the number of floors.
+
+Add a mandatory field:
+
+NUMBER OF FLOORS / BUILDING LEVELS
+
+Options:
+
+- Ground Floor
+- G+1
+- G+2
+- G+3
+- Custom
+
+For G+1, store:
+
+levels:
+[
+  {
+    id: "G",
+    name: "Ground Floor",
+    elevation: ...
+  },
+  {
+    id: "F1",
+    name: "First Floor",
+    elevation: ...
+  }
+]
+
+Do NOT infer the number of floors from room names.
+
+Do NOT assume every room belongs to Ground Floor.
+
+Each room must have:
+
+room.level_id
+
+Example:
+
+Living Room → G
+Kitchen → G
+Dining → G
+Master Bedroom → F1
+Bedroom 2 → F1
+Bedroom 3 → F1
+Home Office → F1
+
+The system should allow the user to explicitly assign rooms to floors.
+
+If the user has not assigned rooms to floors, show a validation warning before generating a final drawing set.
+
+==================================================
+4. FLOOR-BY-FLOOR ROOM PLANNING
+==================================================
+
+Create a proper floor-plan data structure.
+
+Example:
+
+Ground Floor:
+- Living Room
+- Kitchen
+- Dining
+- Garage
+- Bathroom
+- etc.
+
+First Floor:
+- Master Bedroom
+- Bedroom 2
+- Bedroom 3
+- Home Office
+- Bathroom
+- Balcony
+- etc.
+
+The CAD report must generate separate floor plans for each level.
+
+Do NOT show all rooms as Ground Floor when the project is G+1.
+
+The drawing index should dynamically reflect this.
+
+For example:
+
+A-003 Ground Floor Plan
+A-004 First Floor Plan
+A-005 Room & Opening Schedule
+
+Do not hard-code the current sheet numbering if the number of levels changes.
+
+==================================================
+5. FLOOR ELEVATION CALCULATION
+==================================================
+
+Use the supplied floor-to-floor height.
+
+For example:
+
+Ground Floor FFL = +0.00 m
+Plinth = +0.45 m
+Floor-to-floor = 3.15 m
+
+Then the First Floor FFL should be calculated consistently.
+
+Do not independently invent elevations in different sheets.
+
+Create a central level/elevation calculator.
+
+Example:
+
+G FFL = 0.00
+F1 FFL = 3.15
+F2 FFL = 6.30
+
+If plinth elevation is relevant, represent it separately.
+
+Roof/parapet levels must be calculated or explicitly marked as user-provided.
+
+If a user supplies a roof level, preserve it as supplied and show its provenance.
+
+==================================================
+6. FIX NORTH ORIENTATION
+==================================================
+
+The current report incorrectly converts explicit orientation information into:
+
+"North side: unknown"
+
+This must be fixed.
+
+Add a canonical orientation object:
+
+site.orientation = {
+    north: "top",
+    road_side: "north",
+    entrance_side: "north"
+}
+
+OR use a normalized coordinate system:
+
+North = 0°
+East = 90°
+South = 180°
+West = 270°
+
+The UI should allow:
+
+Road side:
+- North
+- South
+- East
+- West
+- Custom
+
+Main entrance:
+- North
+- South
+- East
+- West
+- Custom
+
+The drawing engine must rotate the site plan accordingly.
+
+If the user explicitly states:
+
+"Road on north side"
+
+then the generated drawing MUST show the road on the NORTH side.
+
+Do not display:
+
+"North side: unknown"
+
+when north was explicitly supplied.
+
+Do not display:
+
+"Orientation not verified"
+
+unless the user actually left orientation unspecified.
+
+If orientation is supplied but not professionally surveyed, distinguish:
+
+"User-provided orientation"
+
+from:
+
+"Survey-verified orientation"
+
+Do not erase the user input merely because it is not survey-verified.
+
+==================================================
+7. INPUT PROVENANCE SYSTEM
+==================================================
+
+Introduce a provenance/state system for important project values.
+
+Every critical value should have a source:
+
+source:
+- user_input
+- calculated
+- AI_suggested
+- template
+- survey_verified
+- engineer_verified
+- unknown
+
+Example:
+
+{
+  "orientation": {
+      "value": "north",
+      "source": "user_input",
+      "verified": false
+  }
+}
+
+This is extremely important.
+
+The system must distinguish:
+
+USER PROVIDED
+CALCULATED
+AI SUGGESTED
+VERIFIED
+UNKNOWN
+
+Do not replace a user-provided value with "unknown" simply because it is not professionally verified.
+
+Instead display:
+
+"North orientation — user supplied, not survey verified."
+
+This is much more accurate.
+
+==================================================
+8. ROOM GEOMETRY ENGINE
+==================================================
+
+The current report detects:
+
+"2 same-level zone overlap(s)"
+
+but still produces the drawing.
+
+Improve the geometry engine.
+
+Every room must have:
+
+- x
+- y
+- width
+- height
+- level
+- area
+- rotation if applicable
+- boundary
+- adjacency information
+
+Use actual geometry calculations.
+
+Validate:
+
+1. room overlaps
+2. rooms outside plot boundary
+3. rooms crossing setbacks
+4. impossible room dimensions
+5. duplicate rooms
+6. negative dimensions
+7. zero-area rooms
+8. circulation conflicts
+9. door swing conflicts
+10. window conflicts
+11. staircase conflicts
+12. structural-grid conflicts
+
+The system should calculate intersections geometrically rather than merely comparing room names.
+
+==================================================
+9. OVERLAP HANDLING
+==================================================
+
+If two rooms overlap:
+
+DO NOT silently produce the drawing.
+
+Classify the issue:
+
+ERROR:
+- impossible geometry
+- room outside plot
+- severe overlap
+
+WARNING:
+- minor coordination issue
+- optional optimization
+
+INFO:
+- design recommendation
+
+Before generating the final PDF:
+
+If there is a critical geometry error:
+
+Show:
+
+"Design validation required before final drawing generation."
+
+Give the user:
+
+Room A
+Room B
+Overlap area
+Floor
+Coordinates
+Suggested correction
+
+Example:
+
+"Kitchen overlaps Dining by 12.4 sq ft on Ground Floor."
+
+Allow:
+
+- Auto-resolve
+- Edit manually
+- Regenerate layout
+
+==================================================
+10. ROOM AREA VALIDATION
+==================================================
+
+The current report calculates:
+
+Plot area = 1200 sq ft
+
+and scheduled room area ≈ 1201.60 sq ft
+
+while also reporting overlaps.
+
+This is a clear indication that room areas are being double-counted.
+
+Fix the area engine.
+
+Calculate:
+
+- gross plot area
+- floor footprint
+- built-up area
+- carpet area
+- room net area
+- circulation area
+- wall area
+- open area
+
+Do NOT call the sum of overlapping room rectangles:
+
+"built-up area."
+
+Only calculate built-up area from the actual building footprint.
+
+If room areas overlap, flag them.
+
+==================================================
+11. SETBACK VALIDATION
+==================================================
+
+Create a real setback geometry.
+
+For the test:
+
+Plot:
+30 × 40 ft
+
+Front setback:
+5 ft
+
+Rear:
+5 ft
+
+East:
+3 ft
+
+West:
+3 ft
+
+The buildable envelope must be calculated automatically.
+
+Example:
+
+plot boundary
+    ↓
+offset inward by setbacks
+    ↓
+buildable envelope
+    ↓
+room geometry must fit inside
+
+Do not merely print setback values into the report.
+
+The drawing should visually show:
+
+- property boundary
+- road
+- setback zones
+- buildable envelope
+- building footprint
+
+==================================================
+12. ROOM PLACEMENT MUST RESPECT BUILDABLE AREA
+==================================================
+
+If a room extends into a setback:
+
+flag it.
+
+If a room extends outside the plot:
+
+ERROR.
+
+If the proposed building footprint exceeds the permitted envelope:
+
+WARNING/ERROR depending on authority data.
+
+Never silently accept impossible geometry.
+
+==================================================
+13. OPENING COORDINATION
+==================================================
+
+The current report says:
+
+"Door/window sizes, locations and fire ratings were not supplied."
+
+Even though door/window sizes were supplied.
+
+Fix this.
+
+Create structured opening data:
+
+doors:
+- type
+- width
+- height
+- wall
+- position
+- room
+- level
+- swing direction
+
+windows:
+- width
+- height
+- sill height
+- lintel height
+- wall
+- room
+- level
+- orientation
+
+Example:
+
+Main Door:
+1200 × 2400 mm
+North wall
+Ground Floor
+Main entrance
+
+Bedroom Door:
+900 × 2100 mm
+
+Toilet Door:
+750 × 2100 mm
+
+Bedroom/Living Window:
+1500 × 1200 mm
+
+Living/Dining large window:
+1800 × 1500 mm
+
+The CAD drawing must show these openings in their actual locations.
+
+Do not show generic blue arcs/ticks as a substitute for coordinated openings.
+
+==================================================
+14. DOOR SWING VALIDATION
+==================================================
+
+Implement basic door-swing geometry.
+
+Check:
+
+- door does not collide with another door
+- door does not block staircase
+- door does not block major circulation
+- toilet door does not create obvious circulation conflict
+- door stays inside wall geometry
+
+Flag conflicts.
+
+==================================================
+15. STRUCTURAL GRID
+==================================================
+
+The current structural sheet correctly warns that the structural grid is not engineered.
+
+Keep this safety behavior.
+
+However, improve the coordination layer.
+
+Create a preliminary structural grid based on:
+
+- building footprint
+- spans
+- room geometry
+- major walls
+- vertical alignment between floors
+
+If user provides:
+
+300×300 mm columns
+230×450 mm beams
+150 mm slabs
+
+store these as:
+
+"user-provided preliminary structural assumptions"
+
+NOT verified engineering design.
+
+Do not automatically claim that these are structurally adequate.
+
+For G+1:
+
+Columns should preferably coordinate vertically between Ground and First Floor.
+
+Create a vertical structural alignment check.
+
+Flag:
+
+- floating columns
+- unsupported beam ends
+- major discontinuities
+- impossible spans
+- structural grid conflicts with openings
+
+But do not perform fake structural certification.
+
+==================================================
+16. FOUNDATION COORDINATION
+==================================================
+
+Keep the existing disclaimer behavior.
+
+Current user input:
+
+Loamy soil
+Preliminary SBC = 150 kN/m²
+Foundation depth = 1.2–1.5 m
+Isolated footing assumption
+
+Store this as preliminary/user input.
+
+Do not convert it into:
+
+"verified soil capacity"
+
+unless an actual soil report is uploaded.
+
+The report should explicitly say:
+
+"Preliminary assumption — requires geotechnical verification."
+
+Foundation drawing should be derived from the structural grid only after preliminary structural coordination.
+
+Do not draw arbitrary footings disconnected from columns.
+
+==================================================
+17. ELECTRICAL DRAWING IMPROVEMENT
+==================================================
+
+The current report mostly shows conceptual room markers.
+
+Upgrade this.
+
+Represent:
+
+- DB location
+- meter/service entrance
+- lights
+- switches
+- socket points
+- AC points
+- geyser points
+- kitchen appliance points
+- exhaust points
+- earthing
+- circuit grouping
+
+But distinguish:
+
+"conceptual electrical coordination"
+
+from:
+
+"engineered electrical design."
+
+Do not invent exact cable sizes unless provided/calculated through a verified engineering module.
+
+==================================================
+18. PLUMBING DRAWING IMPROVEMENT
+==================================================
+
+Do not only show "W" wet-zone markers.
+
+Represent:
+
+- water source
+- sump/tank
+- overhead tank
+- kitchen water point
+- bathroom fixtures
+- soil stack
+- waste stack
+- drainage direction
+- inspection chambers
+- sewer connection
+
+Use actual room geometry.
+
+For every bathroom:
+
+- WC
+- basin
+- shower
+- floor drain
+
+should be representable if the user supplies or enables standard fixtures.
+
+Clearly label AI/default fixtures versus user-provided fixtures.
+
+==================================================
+19. SEWAGE / DRAINAGE
+==================================================
+
+The current report correctly identifies that pipe sizes, slopes and invert levels require more information.
+
+Keep that behavior.
+
+But make the conceptual routing more useful.
+
+Show:
+
+Building
+↓
+soil/waste stack
+↓
+inspection chamber
+↓
+property sewer connection
+
+Use directional flow arrows.
+
+If slope is not known:
+
+"Drainage slope: TBD"
+
+Do not invent engineering values.
+
+==================================================
+20. ROOF PLAN
+==================================================
+
+The current roof sheet says:
+
+Flat RCC roof
+1:100 slope
+2 rainwater downpipes
+rainwater harvesting
+
+Keep these.
+
+But generate an actual roof plan based on the building footprint.
+
+Show:
+
+- roof boundary
+- parapet
+- slope arrows
+- rainwater outlets
+- downpipes
+- solar provision
+- rainwater harvesting connection
+- roof level
+
+Do not show the room envelope as if it were automatically the roof boundary.
+
+==================================================
+21. HVAC / VENTILATION
+==================================================
+
+The current report correctly says:
+
+Cooling load not determined
+Equipment/duct routes not selected
+Openings not fully assessed
+
+Keep these disclaimers.
+
+Improve the conceptual layer.
+
+Allow rooms to have:
+
+- natural ventilation
+- exhaust
+- AC
+- ceiling fan
+- fresh-air requirement
+
+But do not pretend a complete HVAC engineering calculation has been performed.
+
+==================================================
+22. FACADE GENERATION
+==================================================
+
+The current facade page says:
+
+"HEIGHT / OPENINGS: TBD"
+
+even though height and opening dimensions were provided.
+
+Fix the data propagation.
+
+The facade engine should use:
+
+- floor heights
+- parapet
+- main door
+- windows
+- facade materials
+- building width
+- building height
+- orientation
+
+Generate a coordinated conceptual elevation.
+
+The facade should correspond to the actual floor plan.
+
+For example, a window shown on the elevation should correspond to a window existing in the floor plan.
+
+==================================================
+23. CROSS-SHEET CONSISTENCY ENGINE
+==================================================
+
+This is VERY IMPORTANT.
+
+Before generating the final PDF, run a consistency check across every sheet.
+
+Check:
+
+Plot dimensions
+Orientation
+Road side
+Floor count
+Room count
+Room names
+Room levels
+Room dimensions
+Door dimensions
+Window dimensions
+Floor heights
+Roof height
+Structural assumptions
+Foundation assumptions
+Water storage
+Sewer connection
+Roof drainage
+
+Example:
+
+If Sheet A-003 says:
+
+Master Bedroom = F1
+
+then Sheet A-004 must also say:
+
+Master Bedroom = F1.
+
+If site plan says:
+
+Road = North
+
+then every elevation/site drawing must use the same orientation.
+
+If project says:
+
+G+1
+
+the report must never say:
+
+"level unconfirmed."
+
+If windows are supplied:
+
+the opening schedule must not say:
+
+"window sizes not supplied."
+
+Create a pre-PDF validation function.
+
+==================================================
+24. REPORT LANGUAGE
+==================================================
+
+Replace contradictory language.
+
+BAD:
+
+"Orientation unknown"
+
+when user supplied north orientation.
+
+GOOD:
+
+"Orientation: North — user supplied, not survey verified."
+
+BAD:
+
+"Door/window sizes not supplied"
+
+when they were supplied.
+
+GOOD:
+
+"Opening dimensions supplied by user; locations require coordination."
+
+BAD:
+
+"No upper-floor layout was supplied"
+
+when the project is G+1 and room allocation exists.
+
+GOOD:
+
+"First-floor room allocation generated from project requirements; verify with user."
+
+Only use "unknown", "not supplied", or "TBD" when the information is genuinely absent.
+
+==================================================
+25. VALIDATION SUMMARY PAGE
+==================================================
+
+Add a professional final validation section.
+
+Example:
+
+PROJECT VALIDATION
+
+Geometry:
+✓ Plot geometry valid
+✓ Setbacks applied
+✓ Room boundaries checked
+⚠ 2 room overlaps detected
+
+Levels:
+✓ G+1 defined
+✓ Floor elevations calculated
+
+Orientation:
+✓ North defined
+✓ Road on north side
+✓ Entrance on north side
+⚠ Survey verification pending
+
+Openings:
+✓ Door dimensions supplied
+✓ Window dimensions supplied
+⚠ Opening positions require confirmation
+
+Structure:
+✓ Preliminary structural assumptions recorded
+⚠ Engineering verification required
+
+Foundation:
+✓ Preliminary soil assumption recorded
+⚠ Geotechnical verification required
+
+MEP:
+✓ Conceptual coordination generated
+⚠ Engineering calculations required
+
+Report status:
+
+PRELIMINARY ARCHITECTURAL COORDINATION
+NOT FOR PERMIT / CONSTRUCTION
+
+==================================================
+26. UI IMPROVEMENT
+==================================================
+
+Improve the CAD input modal.
+
+Group fields into sections:
+
+A. PROJECT
+- Project name
+- Location
+- Building type
+- Number of floors
+
+B. SITE
+- Plot width
+- Plot length
+- Plot shape
+- North orientation
+- Road side
+- Road width
+- Front setback
+- Rear setback
+- East setback
+- West setback
+- Site level
+
+C. LEVELS
+- Ground FFL
+- Plinth
+- Floor-to-floor height
+- Slab thickness
+- Roof level
+- Parapet
+
+D. ROOMS
+- Room name
+- Floor
+- Width
+- Length
+- Requirements
+
+E. OPENINGS
+- Doors
+- Windows
+- Sizes
+- Positions
+
+F. FACADE
+
+G. STRUCTURE
+
+H. SOIL / FOUNDATION
+
+I. ELECTRICAL
+
+J. PLUMBING
+
+K. SEWAGE
+
+L. ROOF
+
+M. HVAC
+
+Do not force users to type everything into large unstructured text boxes if the information can be represented structurally.
+
+Keep a free-text "Additional project notes" field for information that doesn't fit structured fields.
+
+==================================================
+27. NATURAL LANGUAGE INPUT SUPPORT
+==================================================
+
+The existing text boxes can remain, but parse them into structured data.
+
+For example:
+
+User enters:
+
+"Road on north side, 5 ft front setback, 3 ft side setbacks..."
+
+The parser should produce:
+
+{
+  "road_side": "north",
+  "front_setback_ft": 5,
+  "east_setback_ft": 3,
+  "west_setback_ft": 3
+}
+
+Show the extracted values to the user for confirmation.
+
+Do not rely exclusively on LLM text generation for geometry.
+
+LLM:
+- interpret text
+- extract intent
+- suggest design
+
+Deterministic code:
+- calculate geometry
+- validate dimensions
+- calculate areas
+- check overlaps
+- generate coordinates
+- validate consistency
+
+==================================================
+28. AI VS DETERMINISTIC LOGIC
+==================================================
+
+This application must NOT rely on the LLM for mathematical geometry.
+
+Use deterministic code for:
+
+- dimensions
+- areas
+- coordinates
+- intersections
+- setbacks
+- floor elevations
+- room placement
+- opening positions
+- structural grid coordinates
+- roof geometry
+- quantity calculations
+
+Use AI for:
+
+- interpreting natural-language requirements
+- design suggestions
+- facade concepts
+- alternative layouts
+- explanations
+- user interaction
+
+This separation is critical for production quality.
+
+==================================================
+29. CANONICAL JSON
+==================================================
+
+Create or improve a schema similar to:
+
+{
+  "project": {
+    "name": "",
+    "type": "",
+    "location": ""
+  },
+
+  "site": {
+    "width_ft": 30,
+    "length_ft": 40,
+    "shape": "rectangular",
+    "orientation": {
+      "north": "top",
+      "source": "user_input",
+      "verified": false
+    },
+    "road": {
+      "side": "north",
+      "source": "user_input"
+    },
+    "setbacks": {
+      "front_ft": 5,
+      "rear_ft": 5,
+      "east_ft": 3,
+      "west_ft": 3
+    }
+  },
+
+  "levels": [
+    {
+      "id": "G",
+      "name": "Ground Floor",
+      "ffl_m": 0
+    },
+    {
+      "id": "F1",
+      "name": "First Floor",
+      "ffl_m": 3.15
+    }
+  ],
+
+  "rooms": [
+    {
+      "id": "",
+      "name": "",
+      "level_id": "",
+      "width_ft": 0,
+      "length_ft": 0,
+      "x_ft": 0,
+      "y_ft": 0
+    }
+  ],
+
+  "openings": {
+    "doors": [],
+    "windows": []
+  },
+
+  "structure": {
+    "system": "RCC framed",
+    "concrete": "M20",
+    "steel": "Fe500",
+    "preliminary": true
+  },
+
+  "foundation": {
+    "soil": "loamy",
+    "sbc_kn_m2": 150,
+    "preliminary": true
+  },
+
+  "roof": {},
+  "electrical": {},
+  "plumbing": {},
+  "sewage": {},
+  "hvac": {}
+}
+
+Use a proper typed schema/validation library where appropriate.
+
+==================================================
+30. TEST THE EXACT PROJECT
+==================================================
+
+After implementation, create an automated regression test using this exact project:
+
+PROJECT:
+Modern Villa 30×40
+
+SITE:
+30×40 ft
+1200 sq ft
+Rectangular
+North-facing road
+North entrance
+5 ft front setback
+5 ft rear setback
+3 ft east setback
+3 ft west setback
+
+LEVELS:
+G+1
+
+LEVEL DATA:
+Ground FFL +0.00 m
+Plinth +0.45 m
+Floor-to-floor 3.15 m
+Slab 150 mm
+Parapet 1.05 m
+Roof approximately +6.60 m
+
+ROOMS:
+Living Room
+Kitchen
+Dining
+Master Bedroom
+Bedroom 2
+Bedroom 3
+Home Office
+Bathroom 1
+Bathroom 2
+Garage
+
+OPENINGS:
+Main door 1200×2400 mm
+Bedroom doors 900×2100 mm
+Toilet doors 750×2100 mm
+Bedroom/living windows 1500×1200 mm
+Living/dining windows 1800×1500 mm
+
+STRUCTURE:
+RCC
+M20
+Fe500
+300×300 mm preliminary columns
+230×450 mm preliminary beams
+150 mm slab
+approximately 10×10 ft preliminary grid
+
+FOUNDATION:
+Loamy soil
+150 kN/m² preliminary SBC
+1.2–1.5 m preliminary depth
+isolated footing concept
+
+ELECTRICAL:
+single phase
+future 3-phase provision
+main DB near entrance
+separate lighting/socket/kitchen/AC/geyser circuits
+earthing
+
+WATER:
+5000 L storage
+1000 L rooftop tank
+CPVC
+hot/cold water
+
+SEWER:
+municipal sewer
+inspection chamber
+proper drainage slope
+
+ROOF:
+flat RCC
+waterproofing
+1:100 slope
+2 rainwater downpipes
+rainwater harvesting
+solar provision
+
+FACADE:
+modern contemporary
+white/light grey
+wood-texture accents
+aluminium framed glazing
+RCC flat roof
+stone-texture accent
+exterior lighting
+
+==================================================
+31. ACCEPTANCE CRITERIA
+==================================================
+
+The implementation is NOT complete until the generated report passes all of these:
+
+1. It clearly identifies the project as G+1.
+
+2. It generates separate Ground and First Floor plans.
+
+3. Rooms are explicitly assigned to floors.
+
+4. It does not say "level unconfirmed" when G+1 is supplied.
+
+5. It does not say "No upper-floor layout was supplied" when a valid upper-floor allocation exists.
+
+6. It does not say "North side unknown" when north is supplied.
+
+7. The site plan visually places the road on the north side.
+
+8. The entrance is shown on the north side if specified.
+
+9. Setbacks create an actual buildable envelope.
+
+10. Rooms cannot silently overlap.
+
+11. The system reports exact room overlaps if they occur.
+
+12. Room areas are not double-counted as built-up area.
+
+13. Door/window dimensions propagate into the opening schedule.
+
+14. Door/window dimensions are not incorrectly reported as "not supplied."
+
+15. Floor elevations remain consistent across every sheet.
+
+16. Roof level remains consistent across every sheet.
+
+17. Structural information is clearly labeled preliminary unless verified.
+
+18. Foundation assumptions are clearly labeled preliminary.
+
+19. Electrical/plumbing/HVAC remain clearly labeled conceptual unless engineered.
+
+20. The final report has a project validation summary.
+
+21. All sheets use the same canonical project data.
+
+22. Changing one project value updates every dependent sheet.
+
+23. No hard-coded project-specific values remain inside the report templates.
+
+24. Geometry calculations are deterministic and testable.
+
+25. AI-generated text cannot override validated numerical geometry.
+
+==================================================
+32. REGRESSION TESTS
+==================================================
+
+Create automated tests for at least:
+
+- 30×40 G+1
+- 30×40 Ground-only
+- different road orientation
+- missing orientation
+- missing setbacks
+- room overlap
+- room outside plot
+- room crossing setback
+- invalid room dimensions
+- multiple floors
+- missing upper-floor allocation
+- door/window propagation
+- floor elevation calculation
+- area calculation
+- report consistency
+
+Tests should fail loudly when contradictory project information appears.
+
+==================================================
+33. DO NOT BREAK EXISTING FEATURES
+==================================================
+
+Before modifying anything:
+
+1. inspect current architecture
+2. identify current report generation flow
+3. identify current API contracts
+4. identify frontend/backend boundaries
+5. identify existing tests
+6. run the existing tests
+7. create a backup/commit if possible
+8. make incremental changes
+
+Do not replace working modules without understanding their dependencies.
+
+Do not remove existing report sheets unless necessary.
+
+Do not remove existing disclaimers.
+
+Do not fabricate engineering calculations.
+
+Do not claim permit-ready or construction-ready drawings.
+
+==================================================
+34. FINAL DELIVERABLE
+==================================================
+
+After implementation:
+
+1. Run the complete application.
+
+2. Generate the exact 30×40 G+1 test project.
+
+3. Generate the PDF.
+
+4. Inspect every generated sheet.
+
+5. Compare every sheet against the canonical project JSON.
+
+6. Run all automated tests.
+
+7. Fix all contradictions.
+
+8. Provide me with:
+
+- files changed
+- architecture changes
+- new data model
+- validation system
+- geometry changes
+- report changes
+- tests added
+- remaining limitations
+
+Most importantly:
+
+DO NOT JUST MAKE THE PDF LOOK BETTER.
+
+Fix the underlying architecture so that the application produces internally consistent architectural coordination documents from structured project data.
+
+The goal is production-grade DATA → GEOMETRY → DRAWING → REPORT consistency.

@@ -1,6 +1,6 @@
 import type jsPDF from "jspdf";
 
-export type CADRoom = { name: string; x: number; y: number; width: number; length: number };
+export type CADRoom = { name: string; x: number; y: number; width: number; length: number; levelId?: string | null };
 type Frame = { x: number; y: number; width: number; height: number };
 type Overlay = "architectural" | "electrical" | "plumbing" | "hvac";
 type RGB = readonly [number, number, number];
@@ -46,7 +46,7 @@ function boundsOf(rooms: CADRoom[]) {
 
 /** Diagram of supplied room zones, never a wall, door, column or fixture design. */
 export function drawRoomDiagram(doc: jsPDF, rooms: CADRoom[], allRooms: CADRoom[],
-  frame: Frame, overlay?: Overlay): number {
+  frame: Frame, overlay?: Overlay, dimensionsDerived = false): number {
   if (!rooms.length) return 0;
   const b = boundsOf(rooms);
   const width = b.maxX - b.minX;
@@ -73,7 +73,7 @@ export function drawRoomDiagram(doc: jsPDF, rooms: CADRoom[], allRooms: CADRoom[
     stroke(doc, wet ? blue : ink, 0.55);
     doc.rect(x, y, w, h, "FD");
     const ref = String(allRooms.indexOf(room) + 1).padStart(2, "0");
-    const roomTitle = room.name.replace(/\s*\[F1\]\s*$/i, "");
+      const roomTitle = room.name.replace(/\s*\[F[1-3]\]\s*$/i, "");
     doc.setFillColor(...blue);
     if (w > 9 && h > 9) {
       doc.circle(x + 3.6, y + 3.7, 2.6, "F");
@@ -85,7 +85,8 @@ export function drawRoomDiagram(doc: jsPDF, rooms: CADRoom[], allRooms: CADRoom[
       doc.setFontSize(fontSize);
       doc.setTextColor(...ink);
       doc.text(roomTitle, x + w / 2, y + h / 2 - 1, { align: "center", maxWidth: w - 2 });
-      label(doc, `${room.width} x ${room.length} ft`, x + w / 2, y + h / 2 + 4, 4.8, muted, "center");
+      label(doc, `${room.width.toFixed(2)} x ${room.length.toFixed(2)} ft${dimensionsDerived ? "*" : ""}`,
+        x + w / 2, y + h / 2 + 4, 4.8, muted, "center");
     } else if (w > 6 && h > 6) {
       label(doc, ref, x + w / 2, y + h / 2, 4.6, ink, "center");
     }
@@ -110,15 +111,20 @@ export function drawRoomDiagram(doc: jsPDF, rooms: CADRoom[], allRooms: CADRoom[
 
   dimension(doc, left, top - 6, left + width * scale, top - 6, `${width.toFixed(2)} ft overall`);
   dimension(doc, left - 6, top, left - 6, top + height * scale, `${height.toFixed(2)} ft`, true);
-  label(doc, overlay === "architectural"
+  label(doc, dimensionsDerived
+    ? "* ROOM DIMENSIONS ARE SCALED / DERIVED BY AUTO-FIT; VERIFY"
+    : overlay === "architectural"
     ? "BLUE / ARC MARKS = OPENING IDEAS ONLY / NOT PLACED DOORS OR WINDOWS"
     : "DASHED OUTLINE = ROOM ENVELOPE / NOT A WALL OR SURVEY",
     frame.x + 3, frame.y + frame.height - 3, 5, muted);
   return scale;
 }
 
-/** Diagrammatic building section: levels and openings are intentionally not dimensioned. */
-export function drawSectionDiagram(doc: jsPDF, frame: Frame, hasFirstFloor: boolean, projectName: string) {
+/** Diagrammatic section: vertical spacing is illustrative; only supplied/derived datums are labeled. */
+export function drawSectionDiagram(doc: jsPDF, frame: Frame,
+  levels: { id: string; label: string; elevationM: number | null }[],
+  vertical: { groundFFLM: number | null; floorToFloorM: number | null; roofLevelM: number | null; roofDatumSource?: string; parapetM: number | null; slabThicknessMm: number | null },
+  projectName: string) {
   const left = frame.x + 18;
   const right = frame.x + frame.width - 18;
   const grade = frame.y + frame.height - 17;
@@ -126,36 +132,50 @@ export function drawSectionDiagram(doc: jsPDF, frame: Frame, hasFirstFloor: bool
   doc.rect(frame.x, frame.y, frame.width, frame.height, "F");
   stroke(doc, muted, 0.45);
   doc.line(frame.x + 6, grade, frame.x + frame.width - 6, grade);
-  label(doc, "GROUND DATUM: TBD", frame.x + 7, grade + 5, 5.5, muted);
-  const levelGap = Math.min(36, (frame.height - 35) / (hasFirstFloor ? 2 : 1));
-  const first = grade - levelGap;
-  const roof = hasFirstFloor ? first - levelGap : first;
+  label(doc, vertical.groundFFLM === null ? "GROUND DATUM: TBD" : `GROUND FFL: ${vertical.groundFFLM.toFixed(2)} m`,
+    frame.x + 7, grade + 5, 5.5, muted);
+  const floorCount = Math.max(1, levels.length);
+  const levelGap = Math.min(28, (frame.height - 35) / floorCount);
+  const floorY = levels.map((_, index) => grade - index * levelGap);
+  const roof = vertical.roofLevelM ??
+    (levels.length && levels[levels.length - 1].elevationM !== null && vertical.floorToFloorM !== null
+      ? levels[levels.length - 1].elevationM! + vertical.floorToFloorM
+      : null);
+  const roofY = (floorY.length ? floorY[floorY.length - 1] : grade) - levelGap;
   stroke(doc, ink, 0.65);
-  doc.line(left, grade - 3, right, grade - 3);
-  if (hasFirstFloor) doc.line(left, first, right, first);
+  floorY.slice(1).forEach((y) => doc.line(left, y, right, y));
   stroke(doc, blue, 0.4);
   doc.setLineDashPattern([2, 1], 0);
-  doc.line(left, roof, right, roof);
+  doc.line(left, roofY, right, roofY);
   doc.setLineDashPattern([], 0);
-  doc.line(left + 7, grade - 3, left + 7, first);
-  doc.line(right - 7, grade - 3, right - 7, first);
-  if (hasFirstFloor) {
-    doc.line(left + 7, first, left + 7, roof);
-    doc.line(right - 7, first, right - 7, roof);
-  }
-  label(doc, hasFirstFloor ? "FIRST FLOOR - room zones supplied" : "ROOF / PARAPET PROFILE: TBD",
-    (left + right) / 2, hasFirstFloor ? roof + 17 : roof - 7, 6, ink, "center");
-  label(doc, "GROUND FLOOR - room zones supplied", (left + right) / 2, first + 17, 6, ink, "center");
-  label(doc, "ROOF ASSEMBLY / LEVEL: TBD", frame.x + frame.width - 4, roof - 4, 5, blue, "right");
-  if (hasFirstFloor) label(doc, "FFL / FLOOR-TO-FLOOR: TBD", frame.x + frame.width - 4, first - 3, 5, blue, "right");
+  doc.line(left + 7, grade, left + 7, roofY);
+  doc.line(right - 7, grade, right - 7, roofY);
+  label(doc, levels.length ? `${levels[levels.length - 1].label.toUpperCase()} — ROOM ZONES` : "ROOM LEVELS NOT ASSIGNED",
+    (left + right) / 2, roofY + 7, 5.5, ink, "center");
+  levels.forEach((level, index) => {
+    const y = floorY[index];
+    const provenance = level.id === "G" ? "supplied" :
+      vertical.groundFFLM !== null && vertical.floorToFloorM !== null ? "derived" : "input";
+    label(doc, `${level.label.toUpperCase()} — ${level.elevationM === null ? "ELEVATION TBD" : `${level.elevationM.toFixed(2)} m (${provenance})`}`,
+      frame.x + frame.width - 4, y - 2, 4.7, blue, "right");
+  });
+  label(doc, "GROUND FLOOR — ROOM ZONES", (left + right) / 2, grade - 5, 5.5, ink, "center");
+  label(doc, roof === null ? "ROOF DATUM: TBD" :
+    `ROOF DATUM: ${roof.toFixed(2)} m (${vertical.roofDatumSource ??
+      (vertical.roofLevelM === null ? "derived" : "supplied")})`,
+    frame.x + frame.width - 4, roofY - 3, 4.7, blue, "right");
+  if (vertical.parapetM !== null) label(doc, `PARAPET INPUT: ${vertical.parapetM.toFixed(2)} m`,
+    frame.x + frame.width - 4, roofY + 3, 4.5, blue, "right");
+  if (vertical.slabThicknessMm !== null) label(doc, `SLAB INPUT: ${vertical.slabThicknessMm} mm`,
+    frame.x + 5, grade - 1, 4.5, muted);
   label(doc, "FOUNDATION / BEARING: TBD", frame.x + frame.width - 4, grade + 5, 5, blue, "right");
   label(doc, projectName, frame.x + 5, frame.y + 7, 6, ink);
-  label(doc, "SCHEMATIC SECTION - NTS / NO STRUCTURAL MEMBERS OR OPENINGS SHOWN", frame.x + 5, frame.y + frame.height - 3, 5, muted);
+  label(doc, "SCHEMATIC SECTION — NTS; DRAWN VERTICAL SPACING IS NOT A DIMENSION", frame.x + 5, frame.y + frame.height - 3, 4.7, muted);
 }
 
 /** Style-led massing diagrams: elevations are illustrative, with no measured vertical design. */
 export function drawConceptElevations(doc: jsPDF, frame: Frame, widthFt: number,
-  hasFirstFloor: boolean, style: string) {
+  floorCount: number, style: string) {
   const traditional = /traditional|haveli|kerala|dravidian|tribal/i.test(style);
   const luxury = /luxury|villa|haveli/i.test(style);
   const compact = /compact|urban|minimalist/i.test(style);
@@ -184,11 +204,14 @@ export function drawConceptElevations(doc: jsPDF, frame: Frame, widthFt: number,
         doc.line(x + 2, top + 7, x + w - 2, top + 7);
       }
     }
-    if (hasFirstFloor) {
+    if (floorCount > 1) {
       stroke(doc, muted, 0.25);
-      doc.line(x + 4, (top + base) / 2, x + w - 4, (top + base) / 2);
+      for (let floor = 1; floor < floorCount; floor += 1) {
+        const y = base - floor * (base - top) / floorCount;
+        doc.line(x + 4, y, x + w - 4, y);
+      }
     }
-    const floors = hasFirstFloor ? 2 : 1;
+    const floors = floorCount;
     for (let floor = 0; floor < floors; floor += 1) {
       const zoneBottom = base - floor * (base - top) / floors;
       const zoneTop = base - (floor + 1) * (base - top) / floors;
@@ -210,15 +233,23 @@ export function drawConceptElevations(doc: jsPDF, frame: Frame, widthFt: number,
     }
     stroke(doc, muted, 0.3);
     doc.line(x, base, x + w, base);
-    label(doc, "HEIGHT / OPENINGS: TBD", x + w / 2, base + 7, 5, muted, "center");
+    label(doc, "HEIGHT / OPENING LOCATIONS NOT DIMENSIONED", x + w / 2, base + 7, 4.6, muted, "center");
   });
-  label(doc, `${style.replace(/_/g, " ").toUpperCase()} / ${roofKind} / ALL OPENINGS ARE STYLE MOTIFS`, frame.x + 5, frame.y + 18, 5.6, muted);
+  label(doc, `${style.replace(/_/g, " ").toUpperCase()} / ${roofKind} / OPENING MARKS ARE UNLOCATED STYLE MOTIFS`,
+    frame.x + 5, frame.y + 18, 5.4, muted);
   label(doc, `${widthFt.toFixed(2)} ft room-envelope projection; facade width and orientation unverified`, frame.x + 5,
     frame.y + frame.height - 3, 5, muted);
 }
 
 /** Room-edge reference axes, not beams, columns, footing points or load paths. */
 export function drawStructuralGridStudy(doc: jsPDF, rooms: CADRoom[], frame: Frame) {
+  if (!rooms.length) {
+    doc.setFillColor(248, 249, 251);
+    doc.rect(frame.x, frame.y, frame.width, frame.height, "F");
+    label(doc, "NO ASSIGNED ROOM GEOMETRY FOR THIS STUDY", frame.x + frame.width / 2,
+      frame.y + frame.height / 2, 6, muted, "center");
+    return;
+  }
   const b = boundsOf(rooms);
   const w = b.maxX - b.minX;
   const h = b.maxY - b.minY;
@@ -263,6 +294,13 @@ export function drawStructuralGridStudy(doc: jsPDF, rooms: CADRoom[], frame: Fra
 /** Dashed arrows communicate which rooms need services, never their installed routing. */
 export function drawServiceStudy(doc: jsPDF, rooms: CADRoom[], frame: Frame,
   kind: "electrical" | "plumbing" | "hvac") {
+  if (!rooms.length) {
+    doc.setFillColor(248, 249, 251);
+    doc.rect(frame.x, frame.y, frame.width, frame.height, "F");
+    label(doc, "NO ASSIGNED ROOM GEOMETRY FOR THIS STUDY", frame.x + frame.width / 2,
+      frame.y + frame.height / 2, 6, muted, "center");
+    return;
+  }
   const b = boundsOf(rooms);
   const w = b.maxX - b.minX;
   const h = b.maxY - b.minY;
@@ -283,7 +321,7 @@ export function drawServiceStudy(doc: jsPDF, rooms: CADRoom[], frame: Frame,
     const wet = /bath|toilet|wash|wc|shower|utility|kitchen/i.test(r.name);
     stroke(doc, wet ? blue : muted, 0.18);
     doc.rect(x, y, rw, rh);
-    if (rw > 13 && rh > 9) label(doc, r.name.replace(/\s*\[F1\]\s*$/i, "").slice(0, 16),
+    if (rw > 13 && rh > 9) label(doc, r.name.replace(/\s*\[F[1-3]\]\s*$/i, "").slice(0, 16),
       x + rw / 2, y + rh / 2, 4.5, ink, "center");
     if (kind === "plumbing" && !wet) return;
     if (kind === "hvac" && wet) return;
@@ -326,7 +364,7 @@ export function drawFacadeCoordination(doc: jsPDF, frame: Frame, envelopeWidthFt
   doc.setFillColor(248, 249, 251);
   doc.rect(frame.x, frame.y, frame.width, frame.height, "F");
   label(doc, `FACADE STUDY / ${style.replace(/_/g, " ").toUpperCase()}`, frame.x + 5, frame.y + 10, 7, blue);
-  label(doc, "PROFILE NOT SUPPLIED - NO ROOF OR OPENINGS INFERRED", frame.x + 5, frame.y + 19, 5.5, muted);
+  label(doc, "PROFILE NOT SUPPLIED - NO ROOF OR OPENING POSITIONS INFERRED", frame.x + 5, frame.y + 19, 5.2, muted);
   stroke(doc, ink, 0.55);
   doc.line(frame.x + 6, grade, frame.x + frame.width - 6, grade);
   stroke(doc, muted, 0.3);
@@ -376,6 +414,13 @@ export function drawStructuralSection(doc: jsPDF, frame: Frame) {
 
 /** Diagram of roof design inputs based on the supplied room envelope, not a designed roof. */
 export function drawRoofStudy(doc: jsPDF, rooms: CADRoom[], frame: Frame, roofNote?: string) {
+  if (!rooms.length) {
+    doc.setFillColor(248, 249, 251);
+    doc.rect(frame.x, frame.y, frame.width, frame.height, "F");
+    label(doc, "NO ASSIGNED ROOM GEOMETRY TO PROJECT", frame.x + frame.width / 2,
+      frame.y + frame.height / 2, 6, muted, "center");
+    return;
+  }
   const b = boundsOf(rooms);
   const w = b.maxX - b.minX;
   const h = b.maxY - b.minY;

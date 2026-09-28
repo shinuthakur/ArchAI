@@ -13,7 +13,8 @@ import { useDesignDetails } from "@/hooks/use-infra-api";
 import { ThreeScene } from "@/components/viewer/ThreeScene";
 import { IsometricFallback } from "@/components/viewer/IsometricFallback";
 import { formatCurrency } from "@/lib/utils";
-import { generateCADReport, type CADProjectContext } from "@/lib/generateCAD";
+import { generateCADReport } from "@/lib/generateCAD";
+import { buildCADProject, type CADProjectContext } from "@/lib/cadProject";
 import { CADContextDialog } from "@/components/CADContextDialog";
 import FloorPlanEditor, { type EditorRoom } from "@/components/editor/FloorPlanEditor";
 import { FrontElevationGallery } from "@/components/viewer/FrontElevationGallery";
@@ -722,6 +723,7 @@ export default function Preview() {
   const [analysisData, setAnalysisData] = useState<AnalysisData | null>(null);
   const [cadExporting, setCadExporting] = useState(false);
   const [cadError, setCadError] = useState("");
+  const [cadHasValidationIssues, setCadHasValidationIssues] = useState(false);
   const [cadContextOpen, setCadContextOpen] = useState(false);
   const [cadContext, setCadContext] = useState<Partial<CADProjectContext>>(() => {
     try {
@@ -771,15 +773,39 @@ export default function Preview() {
     if (!data?.template) return null;
     return { ...data.template, rooms: editableRooms.length ? editableRooms : data.template.rooms };
   }, [data?.template, editableRooms]);
+  const cadRooms = useMemo(
+    () => (liveTemplate?.rooms ?? []).map((room: any) => ({ id: room.id, name: room.name })),
+    [liveTemplate?.rooms],
+  );
 
-  const handleExportCAD = useCallback(() => {
+  const handleExportCAD = useCallback((downloadFlaggedDraft = false) => {
     if (!data) return;
     setCadError("");
+    setCadHasValidationIssues(false);
+    if (!cadContext.levelCount) {
+      setCadContextOpen(true);
+      return;
+    }
     setCadExporting(true);
     try {
+      const template = (liveTemplate ?? data.template) as any;
+      const project = buildCADProject(
+        template,
+        cadContext,
+        storedPlotScan as Parameters<typeof buildCADProject>[2],
+      );
+      const missingAssignmentIssues = project.levelCount > 1
+        ? project.validation.warnings.filter((issue) => issue.includes("has no floor assignment; no floor was inferred."))
+        : [];
+      const validationIssues = [...project.validation.errors, ...missingAssignmentIssues];
+      if (validationIssues.length > 0 && !downloadFlaggedDraft) {
+        setCadError(validationIssues.join("\n"));
+        setCadHasValidationIssues(true);
+        return;
+      }
       // Read plot scan from sessionStorage (set during upload)
       generateCADReport({
-        template: (liveTemplate ?? data.template) as any,
+        template,
         soilData: (data as any).soilData ?? null,
         geoData: (data as any).geoData ?? null,
         recommendations: data.recommendations as any,
@@ -879,7 +905,7 @@ export default function Preview() {
             CAD details
           </button>
           <button
-            onClick={handleExportCAD}
+            onClick={() => handleExportCAD()}
             disabled={cadExporting}
             data-testid="button-download-cad-report"
             className="flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all bg-primary text-white hover:bg-primary/90 shadow-md shadow-primary/20 disabled:opacity-70 disabled:cursor-wait"
@@ -889,8 +915,27 @@ export default function Preview() {
               : <FileDown className="w-4 h-4" />}
             {cadExporting ? "Generating…" : "CAD report (PDF)"}
           </button>
-          {cadError && <p role="alert" className="max-w-64 text-xs text-red-700">{cadError}</p>}
-          <CADContextDialog open={cadContextOpen} onOpenChange={setCadContextOpen} value={cadContext} onSave={saveCadContext} />
+          {cadError && (
+            <div className="max-w-64 text-xs text-red-700">
+              <p role="alert" className="max-h-24 overflow-y-auto whitespace-pre-line">{cadError}</p>
+              {cadHasValidationIssues && (
+                <button
+                  type="button"
+                  onClick={() => handleExportCAD(true)}
+                  className="mt-1 text-left font-semibold underline"
+                >
+                  Download preliminary PDF with flagged issues
+                </button>
+              )}
+            </div>
+          )}
+          <CADContextDialog
+            open={cadContextOpen}
+            onOpenChange={setCadContextOpen}
+            value={cadContext}
+            rooms={cadRooms}
+            onSave={saveCadContext}
+          />
         </div>
       </header>
 

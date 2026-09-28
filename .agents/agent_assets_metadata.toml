@@ -1,5 +1,4 @@
 uploads = []
-outputs = []
 
 [[generated]]
 id = "OI1RknnKA-rX4gxJ12bXK"
@@ -36,3 +35,17 @@ id = "Ai7d7u1u47GlKv-i07eBQ"
 uri = "file://artifacts/infra-design/public/images/home-chettinad-mansion.png"
 type = "image"
 title = "Chettinad Grand Mansion exterior"
+
+[[outputs]]
+id = "C0HjZeqox9-_yl9q_22ns"
+uri = "file://reports/ArchAI_30x40_G+1_sample.pdf"
+type = "pdf"
+title = "ArchAI 30×40 G+1 sample drawing set"
+description = "15-page sample showing explicit floor assignments, north road, 5/5/3/3 ft setbacks, schematic fit and validation sheets."
+logical_id = "59582b5b-ea6b-4d7a-8dd0-cd3fdd85aef8"
+content_hash = "sha256:e11c186530e4b28ec3e3fdee2a51db4e0715c5d33adc5bb59b6d63ffa15fd749"
+size = 186333
+mtime_ms = 1790621213648
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:ea78a290-62f2-417b-96bf-f2d91bfd157d/59582b5b-ea6b-4d7a-8dd0-cd3fdd85aef8/2161b007-54c2-44fb-9cdc-b98df008df66"
+storage_version_token = "1790621272180306"
+content_type = "application/pdf"

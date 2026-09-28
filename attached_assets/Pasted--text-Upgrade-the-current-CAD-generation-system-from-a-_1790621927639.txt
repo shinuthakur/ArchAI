@@ -1,0 +1,442 @@
+```text
+Upgrade the current CAD generation system from a schematic/AI concept drawing into a production-grade architectural CAD drawing system.
+
+Do NOT focus only on making the PDF visually attractive. Build a proper coordinated architectural drawing model where every element has real geometry, dimensions, coordinates, relationships, and floor/level information.
+
+The generated CAD should contain actual production-grade architectural drawings, not placeholder rectangles, room zones, text descriptions, or symbolic “idea” markers.
+
+Implement the following:
+
+1. ACTUAL WALL GEOMETRY
+- Exterior walls with real wall thickness
+- Interior partition walls with real thickness
+- Wall centerlines where required
+- Proper wall junctions
+- Clean wall intersections
+- Wall openings
+- Wall alignment across floors
+- Different wall types/thicknesses where specified
+
+2. DOORS
+- Actual door geometry
+- Door ID/tag
+- Door width and height
+- Door frame
+- Door location within wall
+- Door type
+- Correct placement relative to rooms
+
+3. DOOR SWINGS
+- Actual swing arcs
+- Correct hinge position
+- Inward/outward swing
+- Swing direction
+- Collision checking
+- No door should collide with another door, wall, staircase, fixture, or major circulation path
+
+4. WINDOWS
+- Actual window geometry inside walls
+- Window ID/tag
+- Width and height
+- Window type
+- Frame representation
+- Sill level
+- Lintel level
+- Correct wall placement
+
+5. WINDOW POSITIONS
+- Windows must have actual coordinates
+- Window positions must correspond between floor plan and elevation
+- Window orientation must be consistent with the building orientation
+- Do not show generic window symbols disconnected from the actual wall geometry
+
+6. DIMENSIONS
+Generate professional architectural dimensioning for:
+- Overall plot dimensions
+- Building footprint dimensions
+- Room dimensions
+- Wall-to-wall dimensions
+- Door/window dimensions
+- Setbacks
+- Stair dimensions
+- Structural grid dimensions
+- Floor-to-floor heights
+- Levels/elevations
+- Important offsets
+
+Use proper dimension lines, extension lines, arrows/ticks and readable text.
+
+7. ROOM LABELS
+Every room must have:
+- Room name
+- Room number/ID
+- Floor/level
+- Actual calculated area
+- Dimensions where appropriate
+
+Room labels must be positioned inside the actual room geometry.
+
+8. CIRCULATION
+Create actual circulation spaces instead of simply assuming rooms connect.
+
+Show and validate:
+- Corridors
+- Passage widths
+- Entry paths
+- Stair access
+- Door clearances
+- Movement between major spaces
+
+Detect obvious circulation conflicts.
+
+9. STAIRS
+Generate actual staircase geometry where a multi-floor building requires stairs.
+
+Include:
+- Stair location
+- Stair width
+- Treads
+- Risers
+- Number of steps
+- Landing
+- Direction arrows
+- Up/down indication
+- Handrail indication where appropriate
+- Floor-to-floor connection
+- Stair opening
+- Coordination with both Ground and First Floor plans
+
+The staircase must connect the actual floor levels instead of being represented as a generic symbol.
+
+10. STRUCTURAL GRID
+Generate a coordinated preliminary structural grid based on the actual building geometry.
+
+Include:
+- Grid lines
+- Grid labels
+- Column locations
+- Preliminary beam alignment
+- Structural coordination between floors
+- Vertical column alignment
+- Important structural dimensions
+
+Clearly distinguish preliminary AI/architectural coordination from engineer-verified structural design.
+
+11. FLOOR LEVELS
+Create a consistent level system:
+- Ground FFL
+- First Floor FFL
+- Additional floors if applicable
+- Plinth level
+- Slab levels
+- Roof level
+- Parapet level
+
+Use the same coordinate/elevation system throughout every drawing.
+
+12. ORIENTATION
+The CAD must have a real orientation system.
+
+Show:
+- North arrow
+- North direction
+- Road side
+- Main entrance direction
+- Site orientation
+
+If the user specifies North, every relevant drawing must follow the same orientation.
+
+Do not allow one sheet to show North differently from another.
+
+13. SETBACKS
+Generate actual setback geometry.
+
+Show:
+- Property boundary
+- Front setback
+- Rear setback
+- Side setbacks
+- Buildable envelope
+- Building footprint
+
+Setbacks must be calculated geometrically and not merely written as text.
+
+Prevent the building footprint from silently entering restricted setback areas.
+
+14. BUILDING FOOTPRINT
+Generate an actual building footprint based on:
+- Plot boundary
+- Setbacks
+- Room layout
+- Circulation
+- Structural requirements
+- Stair requirements
+
+The footprint must be geometrically valid.
+
+15. ANNOTATION
+Use professional architectural annotation standards.
+
+Include:
+- Drawing titles
+- Sheet numbers
+- North arrow
+- Scale
+- Level markers
+- Room tags
+- Door/window tags
+- Grid labels
+- Dimension strings
+- Section markers
+- Elevation markers
+- Detail references
+- Notes
+- Legends
+- Material annotations where applicable
+
+Annotations must remain readable and must not overlap important geometry.
+
+16. CONSISTENT COORDINATES
+This is critical.
+
+Use one unified coordinate system for the entire project.
+
+The following must all reference the same geometry:
+- Plot
+- Setbacks
+- Building footprint
+- Walls
+- Rooms
+- Doors
+- Windows
+- Stairs
+- Structural grid
+- Columns
+- Beams
+- Plumbing
+- Electrical
+- Roof
+- Elevations
+- Sections
+
+If an element moves, every dependent drawing must update automatically.
+
+17. CROSS-FLOOR COORDINATION
+For G+1/G+2/etc.:
+- Columns should align vertically where appropriate
+- Major walls should be coordinated
+- Stairs must connect floors
+- Plumbing stacks should align where appropriate
+- Openings should correspond between plans and elevations
+- Floor levels must remain consistent
+- Structural elements must not randomly shift between floors
+
+18. ELEVATIONS
+Generate actual coordinated elevations from the floor-plan geometry.
+
+Include:
+- Ground level
+- Floor levels
+- Roof level
+- Parapet
+- Actual doors
+- Actual windows
+- Balcony
+- Facade elements
+- Materials
+- Vertical dimensions
+
+Do not generate an elevation that contradicts the floor plan.
+
+19. BUILDING SECTIONS
+Generate at least the required conceptual sections.
+
+Show:
+- Foundation relationship
+- Ground floor
+- First floor
+- Slabs
+- Walls
+- Staircase
+- Roof
+- Parapet
+- Floor levels
+- Vertical dimensions
+
+The section must be derived from the actual building geometry.
+
+20. ROOF PLAN
+Generate an actual roof plan where applicable.
+
+Include:
+- Roof boundary
+- Parapet
+- Slopes
+- Drainage direction
+- Rainwater outlets
+- Downpipes
+- Solar panel provision
+- Rainwater harvesting connection
+
+21. STRUCTURAL COORDINATION
+Generate coordinated preliminary:
+- Columns
+- Beams
+- Structural grid
+- Footing locations
+- Slab zones
+
+Do not claim structural safety or engineering approval unless verified by a qualified engineer.
+
+22. ELECTRICAL COORDINATION
+Where electrical information is provided, show actual conceptual locations for:
+- DB
+- Lights
+- Switches
+- Socket points
+- AC points
+- Geyser points
+- Kitchen appliance points
+- Exhaust points
+
+Do not use generic “L?” or “S?” placeholders when the required information is available.
+
+23. PLUMBING COORDINATION
+Generate actual conceptual locations/routes for:
+- WC
+- Wash basin
+- Shower
+- Floor drain
+- Kitchen sink
+- Water supply
+- Soil/waste stacks
+- Drainage
+- Inspection chambers
+- Sewer connection
+
+24. HVAC / VENTILATION
+Where applicable, coordinate:
+- AC indoor units
+- Outdoor units
+- Exhaust
+- Ventilation openings
+- Conceptual duct routes
+
+Clearly mark engineering calculations as required where they have not been performed.
+
+25. FACADE COORDINATION
+The facade must be generated from the actual floor-plan geometry.
+
+If a window exists in the floor plan, its corresponding elevation position should be coordinated.
+
+Do not create visually attractive facade elements that do not exist in the actual building model.
+
+26. GEOMETRIC VALIDATION
+Before generating the final CAD/PDF, automatically check:
+- Room overlaps
+- Wall overlaps
+- Invalid wall intersections
+- Rooms outside building footprint
+- Building outside setback envelope
+- Doors colliding with walls/doors
+- Windows outside walls
+- Stair conflicts
+- Circulation conflicts
+- Structural alignment conflicts
+- Impossible dimensions
+- Negative/zero areas
+- Missing coordinates
+- Missing floor assignments
+
+Critical errors must prevent final “coordinated” drawing generation.
+
+27. SINGLE SOURCE OF TRUTH
+Every drawing must be generated from one canonical project model.
+
+Do NOT independently recreate project information for each PDF sheet.
+
+The flow should be:
+
+USER INPUT
+→ STRUCTURED PROJECT MODEL
+→ VALIDATION
+→ GEOMETRY ENGINE
+→ COORDINATED BUILDING MODEL
+→ FLOOR PLANS
+→ ELEVATIONS
+→ SECTIONS
+→ ROOF PLAN
+→ STRUCTURAL COORDINATION
+→ MEP COORDINATION
+→ FINAL REPORT
+
+28. INPUT TRACEABILITY
+Every important value should have a status such as:
+- User provided
+- Calculated
+- AI suggested
+- Engineer verified
+- Survey verified
+- Not provided
+
+Never convert an explicitly provided value into “unknown” or “not supplied.”
+
+29. PROFESSIONAL SHEET SET
+The final CAD/PDF should be organized like a professional architectural drawing package, for example:
+
+G-001 Cover / Project Information
+G-002 General Notes / Validation / Provenance
+A-001 Site Plan
+A-002 Ground Floor Plan
+A-003 First Floor Plan
+A-004 Roof Plan
+A-005 Elevations
+A-006 Sections
+A-007 Door & Window Schedule
+A-008 Staircase Details
+S-001 Structural Grid / Column Coordination
+S-002 Preliminary Foundation Coordination
+E-001 Electrical Layout
+P-001 Plumbing Layout
+P-002 Drainage / Sewer Layout
+M-001 HVAC / Ventilation Coordination
+Q-001 Preliminary Quantity / Cost Estimate
+
+The exact sheet list may adapt to the project, but the drawings must contain real geometry rather than placeholders.
+
+30. PRODUCTION-GRADE DRAWING QUALITY
+The final output should look and behave like a professional CAD drawing set:
+
+- Clean line hierarchy
+- Proper line weights
+- Consistent units
+- Consistent scales
+- Proper title blocks
+- Sheet numbering
+- Revision information
+- North arrow
+- Dimension standards
+- Architectural symbols
+- Legends
+- Professional annotation
+- No overlapping labels
+- No broken geometry
+- No placeholder graphics where actual geometry is possible
+
+MOST IMPORTANT:
+
+Do not simply make the existing schematic CAD look more beautiful.
+
+Replace the underlying placeholder/zone-based drawing approach with a real coordinated architectural geometry model.
+
+The final system must generate actual:
+WALLS + WALL THICKNESS + DOORS + DOOR SWINGS + WINDOWS + WINDOW POSITIONS + DIMENSIONS + ROOM LABELS + CIRCULATION + STAIRS + STRUCTURAL GRID + FLOOR LEVELS + NORTH ORIENTATION + SETBACKS + BUILDING FOOTPRINT + ANNOTATIONS + CONSISTENT COORDINATES + ELEVATIONS + SECTIONS + ROOF + STRUCTURAL/MEP COORDINATION.
+
+Every element must be geometrically connected to the same building model.
+
+Do not generate construction-ready engineering claims. Clearly distinguish AI-generated preliminary architectural coordination from architect/engineer/surveyor-verified design.
+
+The goal is not a “CAD-looking PDF.”
+
+The goal is a genuinely coordinated, production-grade architectural CAD generation engine.
+```

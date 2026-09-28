@@ -17,9 +17,15 @@ import {
 const router: IRouter = Router();
 
 const openai = new OpenAI({ apiKey: process.env["OPENAI_API_KEY"] || "not-configured" });
+const groq = new OpenAI({
+  apiKey: process.env["GROQ_API_KEY"] || "not-configured",
+  baseURL: "https://api.groq.com/openai/v1",
+  timeout: 45_000,
+  maxRetries: 1,
+});
 
-// Text and vision reports use the user's OpenAI key; unavailable calls fail
-// explicitly instead of returning fabricated technical advice.
+// Text reports use the user's OpenAI key; plot-image scanning uses GroqCloud.
+// Unavailable calls fail explicitly instead of returning fabricated advice.
 async function callReportAI(prompt: string, maxTokens = 4096): Promise<string> {
   if (!process.env["OPENAI_API_KEY"]) throw new Error("OPENAI_API_KEY is not configured");
   const response = await openai.chat.completions.create({
@@ -206,7 +212,7 @@ function getRegulatoryProfile(
   };
 }
 
-// ─── IMAGE VISION SCAN (OpenAI Vision) ────────────────────────────────────────
+// ─── IMAGE VISION SCAN (GroqCloud Vision) ─────────────────────────────────────
 router.post("/scan-image", async (req, res) => {
   const { imageBase64, mimeType = "image/jpeg" } = req.body as { imageBase64?: string; mimeType?: string };
 
@@ -232,7 +238,7 @@ router.post("/scan-image", async (req, res) => {
     res.status(400).json({ error: "The image could not be decoded. Try exporting it as a JPEG or PNG." });
     return;
   }
-  if (!process.env["OPENAI_API_KEY"]) {
+  if (!process.env["GROQ_API_KEY"]) {
     res.status(503).json({ code: "VISION_UNAVAILABLE", error: "Plot scanning is unavailable because its vision provider is not configured." });
     return;
   }
@@ -298,9 +304,9 @@ Return ONLY valid JSON matching this structure. Use null for unknown numbers, em
 }`;
 
   try {
-    const vision = await openai.chat.completions.create({
-      model: "gpt-4o",
-      max_completion_tokens: 2500,
+    const vision = await groq.chat.completions.create({
+      model: "qwen/qwen3.8-27b",
+      max_completion_tokens: 4096,
       response_format: { type: "json_object" },
       messages: [{
         role: "user",
@@ -367,7 +373,7 @@ Return ONLY valid JSON matching this structure. Use null for unknown numbers, em
     const exhausted = apiError?.code === "credit_balance_exhausted" || apiError?.code === "insufficient_quota" ||
       (apiError?.status === 429 && /no credits|quota|billing/i.test(apiError.message));
     if (exhausted) {
-      res.status(503).json({ code: "VISION_CREDITS_EXHAUSTED", error: "Plot scanning is unavailable because the OpenAI vision account has no credits. You can enter plot dimensions manually until access is restored." });
+      res.status(503).json({ code: "VISION_CREDITS_EXHAUSTED", error: "Plot scanning is unavailable because the GroqCloud account has no credits. You can enter plot dimensions manually until access is restored." });
     } else if (apiError?.status === 429) {
       res.status(503).json({ code: "VISION_RATE_LIMITED", error: "Plot scanning is busy. Please try again shortly." });
     } else if (apiError?.status === 401 || apiError?.status === 403) {
